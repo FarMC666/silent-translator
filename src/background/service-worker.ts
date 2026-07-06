@@ -2,11 +2,15 @@
  * Background Service Worker (docs/PLAN.md §5.1).
  *
  * MV3 event-driven worker — stateless; all state lives in chrome.storage.local.
- * M1 scope: register the context menu and route messages. Actual translation
- * dispatch lands in M2 (classic) / M3 (AI).
+ * Registers the right-click menu and routes a selection translation through the
+ * default provider, streaming loading → result/error toasts to the tab (§5.2).
  */
 
-import type { RuntimeMessage } from '@/shared/types';
+import type { RuntimeMessage, ToastData } from '@/shared/types';
+import { loadState } from '@/core/storage';
+import { resolveTargetLang } from '@/core/language';
+import { translate, TranslateError } from '@/core/translate';
+import { getRegistry } from '@/providers';
 
 const CONTEXT_MENU_ID = 'silent-translator-translate-selection';
 
@@ -18,32 +22,62 @@ chrome.runtime.onInstalled.addListener(() => {
   });
 });
 
-// Clicking the toolbar icon opens the side panel (falls back gracefully if the
-// API is unavailable on the current Chromium build).
+// Clicking the toolbar icon opens the side panel (falls back gracefully).
 chrome.sidePanel?.setPanelBehavior?.({ openPanelOnActionClick: true }).catch(() => {
-  /* older Chromium without setPanelBehavior — action click handled elsewhere */
+  /* older Chromium without setPanelBehavior */
 });
 
 chrome.contextMenus.onClicked.addListener((info, tab) => {
   if (info.menuItemId !== CONTEXT_MENU_ID) return;
   const text = info.selectionText?.trim();
-  if (!text || !tab?.id) return;
-  // M2/M3: translate via default provider, then send SHOW_TOAST to the tab.
+  if (!text || tab?.id == null) return;
   void routeTranslateSelection(text, tab.id);
 });
 
-async function routeTranslateSelection(_text: string, _tabId: number): Promise<void> {
-  // Implemented in M2 (classic) / M3 (AI).
+function sendToast(tabId: number, toast: ToastData): void {
+  chrome.tabs.sendMessage(tabId, { type: 'SHOW_TOAST', toast } satisfies RuntimeMessage).catch(
+    () => {
+      /* tab may have no content script (e.g. chrome:// pages) — ignore */
+    },
+  );
+}
+
+async function routeTranslateSelection(text: string, tabId: number): Promise<void> {
+  const state = await loadState();
+  const providerId = state.settings.defaultProviderId;
+  if (!providerId) {
+    sendToast(tabId, { state: 'error', message: '请先在侧边栏选择并配置翻译服务商。' });
+    return;
+  }
+
+  const providerName = getRegistry().get(providerId)?.meta.displayName ?? providerId;
+  sendToast(tabId, { state: 'loading' });
+
+  try {
+    const to = resolveTargetLang(state.settings, navigator.language || 'en');
+    const result = await translate({
+      text,
+      providerId,
+      to,
+      from: state.settings.sourceLang,
+    });
+    sendToast(tabId, {
+      state: 'result',
+      text: result.text,
+      detectedSourceLang: result.detectedSourceLang,
+      providerName,
+      dismissMs: state.settings.toast.autoDismissMs,
+    });
+  } catch (e) {
+    const message =
+      e instanceof TranslateError || e instanceof Error ? e.message : '翻译失败，请重试。';
+    sendToast(tabId, { state: 'error', message });
+  }
 }
 
 chrome.runtime.onMessage.addListener((message: RuntimeMessage, _sender, sendResponse) => {
-  switch (message.type) {
-    case 'PING':
-      sendResponse({ ok: true });
-      break;
-    // TRANSLATE_SELECTION / others handled from M2 onward.
-    default:
-      break;
+  if (message.type === 'PING') {
+    sendResponse({ ok: true });
   }
   return false;
 });

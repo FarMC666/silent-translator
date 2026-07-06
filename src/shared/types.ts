@@ -58,13 +58,17 @@ export const DEFAULT_STATE: StorageState = {
 
 /* ---- Message protocol (background <-> sidepanel/content), §5 ---- */
 
-export interface TranslationPayload {
-  text: string;
+/** Toast payload sent from the background worker to a tab's content script (§5.2). */
+export interface ToastData {
+  state: 'loading' | 'result' | 'error';
+  text?: string; // translated text (result)
   detectedSourceLang?: LangCode;
-  providerId: string;
+  providerName?: string;
+  message?: string; // error message (error)
+  dismissMs?: number; // auto-dismiss (result), from settings.toast.autoDismissMs
 }
 
 export type RuntimeMessage =
   | { type: 'TRANSLATE_SELECTION'; text: string }
-  | { type: 'SHOW_TOAST'; payload: TranslationPayload }
+  | { type: 'SHOW_TOAST'; toast: ToastData }
   | { type: 'PING' };

@@ -1,12 +1,14 @@
 /**
- * Content script — selection detection (docs/PLAN.md §5.2).
+ * Content script — selection detection + toast host (docs/PLAN.md §5.2).
  *
- * M1 scope: lightweight, always-on selection listener (debounced). It records
- * the current non-empty selection and anchor rect for later Toast positioning.
- * The Toast itself (Shadow DOM) and SHOW_TOAST handling land in M5.
+ * Lightweight, always-on selection listener (debounced) records the current
+ * non-empty selection and anchor rect. When the background worker sends
+ * SHOW_TOAST (after a right-click translate), we render the Shadow-DOM toast
+ * near the last selection.
  */
 
 import type { RuntimeMessage } from '@/shared/types';
+import { showToast, destroyToast } from './toast/toast';
 
 const DEBOUNCE_MS = 250;
 
@@ -35,11 +37,12 @@ document.addEventListener('selectionchange', () => {
   debounceTimer = window.setTimeout(captureSelection, DEBOUNCE_MS);
 });
 
-// SHOW_TOAST handling is wired in M5; ignore other messages for now.
 chrome.runtime.onMessage.addListener((message: RuntimeMessage) => {
   if (message.type === 'SHOW_TOAST') {
-    // M5: showToast(message.payload, lastSelection.rect)
-    void lastSelection;
+    showToast(message.toast, lastSelection.rect);
   }
   return false;
 });
+
+// Clean up if the page is navigating away.
+window.addEventListener('pagehide', () => destroyToast(), { once: true });
