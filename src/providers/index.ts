@@ -55,3 +55,34 @@ export function getRegistry(): ProviderRegistry {
 }
 
 export { createRegistry } from './registry';
+
+/** Register a user-added custom provider (OpenAI-compatible) at runtime (§6). */
+export function registerCustomProvider(spec: {
+  id: string;
+  displayName: string;
+  endpoint: string;
+  defaultModel: string;
+}): void {
+  getRegistry().register(() =>
+    createOpenAICompatibleProvider({
+      id: spec.id,
+      displayName: spec.displayName,
+      defaultEndpoint: spec.endpoint,
+      defaultModel: spec.defaultModel,
+    }),
+  );
+}
+
+/**
+ * Ensure custom providers from storage are registered in this context's
+ * registry. Idempotent — safe to call on every side panel / options / worker
+ * startup so custom providers appear everywhere with no UI change.
+ */
+export async function syncCustomProviders(): Promise<void> {
+  const { loadState } = await import('@/core/storage');
+  const state = await loadState();
+  const reg = getRegistry();
+  for (const spec of state.customProviders) {
+    if (!reg.get(spec.id)) registerCustomProvider(spec);
+  }
+}

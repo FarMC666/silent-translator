@@ -5,6 +5,8 @@ import {
   patchSettings,
   upsertProvider,
   removeProvider,
+  addCustomProvider,
+  removeCustomProvider,
   ROOT_KEY,
   type StorageArea,
 } from './storage';
@@ -78,6 +80,36 @@ describe('storage', () => {
     await removeProvider('deepl', area);
     const state = await loadState(area);
     expect(state.providers).toHaveLength(0);
+    expect(state.settings.defaultProviderId).toBeNull();
+  });
+
+  it('addCustomProvider inserts then updates by id', async () => {
+    const area = makeFakeArea();
+    const spec = {
+      id: 'custom-x',
+      displayName: 'X',
+      endpoint: 'https://h/v1/chat/completions',
+      defaultModel: 'm',
+    };
+    await addCustomProvider(spec, area);
+    await addCustomProvider({ ...spec, displayName: 'X2' }, area);
+    const state = await loadState(area);
+    expect(state.customProviders).toHaveLength(1);
+    expect(state.customProviders[0].displayName).toBe('X2');
+  });
+
+  it('removeCustomProvider also drops its config and default', async () => {
+    const area = makeFakeArea();
+    await addCustomProvider(
+      { id: 'custom-y', displayName: 'Y', endpoint: 'https://h/x', defaultModel: 'm' },
+      area,
+    );
+    await upsertProvider({ id: 'custom-y', apiKey: 'k' }, area);
+    await patchSettings({ defaultProviderId: 'custom-y' }, area);
+    await removeCustomProvider('custom-y', area);
+    const state = await loadState(area);
+    expect(state.customProviders).toHaveLength(0);
+    expect(state.providers.find((p) => p.id === 'custom-y')).toBeUndefined();
     expect(state.settings.defaultProviderId).toBeNull();
   });
 });

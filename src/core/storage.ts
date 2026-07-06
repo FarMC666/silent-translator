@@ -38,6 +38,7 @@ function hydrate(raw: Partial<StorageState> | undefined): StorageState {
     schemaVersion: raw.schemaVersion ?? CURRENT_SCHEMA_VERSION,
     settings: { ...DEFAULT_STATE.settings, ...raw.settings },
     providers: raw.providers ?? [],
+    customProviders: raw.customProviders ?? [],
     grantedHosts: raw.grantedHosts ?? [],
   };
 }
@@ -97,6 +98,28 @@ export async function removeProvider(
   area: StorageArea = defaultArea(),
 ): Promise<StorageState> {
   return updateState((draft) => {
+    draft.providers = draft.providers.filter((p) => p.id !== id);
+    if (draft.settings.defaultProviderId === id) draft.settings.defaultProviderId = null;
+  }, area);
+}
+
+export async function addCustomProvider(
+  spec: import('@/shared/types').CustomProviderSpec,
+  area: StorageArea = defaultArea(),
+): Promise<StorageState> {
+  return updateState((draft) => {
+    const idx = draft.customProviders.findIndex((c) => c.id === spec.id);
+    if (idx >= 0) draft.customProviders[idx] = spec;
+    else draft.customProviders.push(spec);
+  }, area);
+}
+
+export async function removeCustomProvider(
+  id: string,
+  area: StorageArea = defaultArea(),
+): Promise<StorageState> {
+  return updateState((draft) => {
+    draft.customProviders = draft.customProviders.filter((c) => c.id !== id);
     draft.providers = draft.providers.filter((p) => p.id !== id);
     if (draft.settings.defaultProviderId === id) draft.settings.defaultProviderId = null;
   }, area);

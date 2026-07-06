@@ -10,7 +10,7 @@ import type { RuntimeMessage, ToastData } from '@/shared/types';
 import { loadState } from '@/core/storage';
 import { resolveTargetLang } from '@/core/language';
 import { translate, TranslateError } from '@/core/translate';
-import { getRegistry } from '@/providers';
+import { getRegistry, syncCustomProviders } from '@/providers';
 
 const CONTEXT_MENU_ID = 'silent-translator-translate-selection';
 
@@ -43,6 +43,7 @@ function sendToast(tabId: number, toast: ToastData): void {
 }
 
 async function routeTranslateSelection(text: string, tabId: number): Promise<void> {
+  await syncCustomProviders();
   const state = await loadState();
   const providerId = state.settings.defaultProviderId;
   if (!providerId) {

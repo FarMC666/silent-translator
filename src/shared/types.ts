@@ -30,11 +30,20 @@ export interface AppSettings {
   toast: ToastSettings;
 }
 
+/** A user-added custom provider (OpenAI-compatible). Registered at runtime (§6). */
+export interface CustomProviderSpec {
+  id: string; // e.g. 'custom-1699…'
+  displayName: string;
+  endpoint: string;
+  defaultModel: string;
+}
+
 /** Root shape of chrome.storage.local (§7). */
 export interface StorageState {
   schemaVersion: number;
   settings: AppSettings;
   providers: StoredProviderConfig[];
+  customProviders: CustomProviderSpec[];
   grantedHosts: string[];
 }
 
@@ -53,6 +62,7 @@ export const DEFAULT_STATE: StorageState = {
   schemaVersion: CURRENT_SCHEMA_VERSION,
   settings: DEFAULT_SETTINGS,
   providers: [],
+  customProviders: [],
   grantedHosts: [],
 };
 

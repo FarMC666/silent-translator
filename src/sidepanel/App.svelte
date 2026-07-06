@@ -7,7 +7,7 @@
   // config lives in a progressive-disclosure section (§8) until M6 moves it to
   // the options page. Fields render from provider.meta.configSchema (§6).
   import { onMount } from 'svelte';
-  import { getRegistry } from '@/providers';
+  import { getRegistry, syncCustomProviders } from '@/providers';
   import { loadState, upsertProvider, patchSettings } from '@/core/storage';
   import { resolveTargetLang, markTargetLangUserSet } from '@/core/language';
   import { translate, TranslateError } from '@/core/translate';
@@ -16,9 +16,9 @@
   import type { StoredProviderConfig, SourceLang } from '@/shared/types';
 
   const registry = getRegistry();
-  const providers: ProviderMeta[] = registry.list();
+  let providers = $state<ProviderMeta[]>(registry.list());
 
-  let providerId = $state(providers[0]?.id ?? '');
+  let providerId = $state(''); // seeded in onMount from stored default / first provider
   let config = $state<StoredProviderConfig>({ id: '' });
   let sourceLang = $state<SourceLang>('auto');
   let targetLang = $state('en');
@@ -36,6 +36,8 @@
   const charCount = $derived(input.length);
 
   onMount(async () => {
+    await syncCustomProviders();
+    providers = registry.list();
     const state = await loadState();
     targetLang = resolveTargetLang(state.settings, navigator.language || 'en');
     sourceLang = state.settings.sourceLang ?? 'auto';

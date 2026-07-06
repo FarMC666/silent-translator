@@ -1,17 +1,269 @@
 <script lang="ts">
-  // Options root (docs/PLAN.md §5.4). M1: shell only.
-  // Provider management / API key entry / default language land in M6.
+  // Options settings page (docs/PLAN.md §5.4 / §10). Grounded in ui-ux-pro-max §8.
+  import { onMount } from 'svelte';
+  import { getRegistry, syncCustomProviders, registerCustomProvider } from '@/providers';
+  import {
+    loadState,
+    upsertProvider,
+    patchSettings,
+    addCustomProvider,
+    removeCustomProvider,
+  } from '@/core/storage';
+  import { markTargetLangUserSet } from '@/core/language';
+  import { TARGET_LANGS, SOURCE_LANGS } from '@/core/langs';
+  import type { ProviderMeta } from '@/providers/types';
+  import type { StoredProviderConfig, CustomProviderSpec, SourceLang } from '@/shared/types';
+
+  const registry = getRegistry();
+
+  let providers = $state<ProviderMeta[]>([]);
+  let configs = $state<Record<string, StoredProviderConfig>>({});
+  let defaultProviderId = $state<string | null>(null);
+  let targetLang = $state('en');
+  let sourceLang = $state<SourceLang>('auto');
+  let grantedHosts = $state<string[]>([]);
+  let reveal = $state<Record<string, boolean>>({});
+  let saved = $state<string | null>(null);
+
+  let newName = $state('');
+  let newEndpoint = $state('');
+  let newModel = $state('');
+  let addError = $state('');
+
+  onMount(async () => {
+    await syncCustomProviders();
+    await refresh();
+  });
+
+  async function refresh() {
+    const state = await loadState();
+    providers = registry.list();
+    const map: Record<string, StoredProviderConfig> = {};
+    for (const m of providers) {
+      map[m.id] = state.providers.find((p) => p.id === m.id) ?? {
+        id: m.id,
+        endpoint: m.defaultEndpoint,
+      };
+    }
+    configs = map;
+    defaultProviderId = state.settings.defaultProviderId;
+    targetLang = state.settings.targetLang ?? targetLang;
+    sourceLang = state.settings.sourceLang;
+    grantedHosts = state.grantedHosts;
+  }
+
+  function flashSaved(id: string) {
+    saved = id;
+    setTimeout(() => (saved = null), 1500);
+  }
+
+  async function saveProvider(id: string) {
+    await upsertProvider({ ...configs[id], id });
+    flashSaved(id);
+  }
+
+  async function setDefault(id: string) {
+    defaultProviderId = id;
+    await patchSettings({ defaultProviderId: id });
+  }
+
+  async function onTargetChange() {
+    await patchSettings(markTargetLangUserSet(targetLang));
+  }
+  async function onSourceChange() {
+    await patchSettings({ sourceLang });
+  }
+
+  async function addCustom() {
+    addError = '';
+    if (!newName.trim() || !newEndpoint.trim()) {
+      addError = '请填写名称与 Endpoint。';
+      return;
+    }
+    try {
+      new URL(newEndpoint);
+    } catch {
+      addError = 'Endpoint 不是合法的 URL。';
+      return;
+    }
+    const spec: CustomProviderSpec = {
+      id: `custom-${providers.length}-${newName.trim().toLowerCase().replace(/\s+/g, '-')}`,
+      displayName: newName.trim(),
+      endpoint: newEndpoint.trim(),
+      defaultModel: newModel.trim() || 'gpt-4o-mini',
+    };
+    await addCustomProvider(spec);
+    registerCustomProvider(spec);
+    newName = newEndpoint = newModel = '';
+    await refresh();
+  }
+
+  async function deleteCustom(id: string, name: string) {
+    if (!confirm(`确定删除自定义服务商「${name}」？此操作不可撤销。`)) return;
+    await removeCustomProvider(id);
+    await refresh();
+  }
+
+  function isCustom(id: string): boolean {
+    return id.startsWith('custom-');
+  }
 </script>
 
 <main class="options">
   <header class="options__header">
     <h1>Silent Translator · 设置</h1>
-    <p class="muted">隐私优先 · 无第三方中转 · 无遥测</p>
+    <p class="muted">隐私优先 · 无第三方中转 · 无遥测 · 密钥仅存本地</p>
   </header>
 
   <section class="card">
-    <h2>服务商管理</h2>
-    <p class="muted">M6：预设与自定义服务商、API Key 录入、默认语言设置将在此实现。</p>
+    <h2>默认语言</h2>
+    <div class="row">
+      <label class="field">
+        <span class="field__label">源语言</span>
+        <select bind:value={sourceLang} onchange={onSourceChange}>
+          {#each SOURCE_LANGS as l (l.code)}<option value={l.code}>{l.label}</option>{/each}
+        </select>
+      </label>
+      <label class="field">
+        <span class="field__label">目标语言</span>
+        <select bind:value={targetLang} onchange={onTargetChange}>
+          {#each TARGET_LANGS as l (l.code)}<option value={l.code}>{l.label}</option>{/each}
+        </select>
+      </label>
+    </div>
+    <p class="field__helper">未手动设置时，目标语言默认取浏览器语言。</p>
+  </section>
+
+  <section class="card">
+    <h2>服务商</h2>
+    <p class="muted">选择一个作为划词翻译的默认服务商，并填写各自的 API Key。</p>
+
+    {#each providers as p (p.id)}
+      <details class="provider">
+        <summary>
+          <span class="provider__name">{p.displayName}</span>
+          <span class="provider__kind">{p.kind === 'ai' ? 'AI' : '传统'}</span>
+          {#if defaultProviderId === p.id}<span class="badge">默认</span>{/if}
+        </summary>
+
+        <div class="provider__body">
+          {#each p.configSchema as f (f.key)}
+            <label class="field">
+              <span class="field__label">{f.label}{f.required ? ' *' : ''}</span>
+              {#if f.type === 'select'}
+                <select
+                  value={(configs[p.id] as unknown as Record<string, string>)[f.key] ??
+                    f.options?.[0]?.value ??
+                    ''}
+                  onchange={(e) =>
+                    (configs[p.id] = {
+                      ...configs[p.id],
+                      [f.key]: (e.currentTarget as HTMLSelectElement).value,
+                    })}
+                >
+                  {#each f.options ?? [] as opt (opt.value)}<option value={opt.value}
+                      >{opt.label}</option
+                    >{/each}
+                </select>
+              {:else if f.type === 'textarea'}
+                <textarea
+                  rows="4"
+                  placeholder={f.placeholder ?? ''}
+                  value={(configs[p.id] as unknown as Record<string, string>)[f.key] ?? ''}
+                  oninput={(e) =>
+                    (configs[p.id] = {
+                      ...configs[p.id],
+                      [f.key]: (e.currentTarget as HTMLTextAreaElement).value,
+                    })}
+                ></textarea>
+              {:else if f.type === 'password'}
+                <span class="pw">
+                  <input
+                    type={reveal[p.id + f.key] ? 'text' : 'password'}
+                    placeholder={f.placeholder ?? ''}
+                    value={(configs[p.id] as unknown as Record<string, string>)[f.key] ?? ''}
+                    oninput={(e) =>
+                      (configs[p.id] = {
+                        ...configs[p.id],
+                        [f.key]: (e.currentTarget as HTMLInputElement).value,
+                      })}
+                  />
+                  <button
+                    type="button"
+                    class="pw__toggle"
+                    aria-label={reveal[p.id + f.key] ? '隐藏' : '显示'}
+                    onclick={() => (reveal = { ...reveal, [p.id + f.key]: !reveal[p.id + f.key] })}
+                    >{reveal[p.id + f.key] ? '隐藏' : '显示'}</button
+                  >
+                </span>
+              {:else}
+                <input
+                  type="text"
+                  placeholder={f.placeholder ?? ''}
+                  value={(configs[p.id] as unknown as Record<string, string>)[f.key] ?? ''}
+                  oninput={(e) =>
+                    (configs[p.id] = {
+                      ...configs[p.id],
+                      [f.key]: (e.currentTarget as HTMLInputElement).value,
+                    })}
+                />
+              {/if}
+              {#if f.helper}<span class="field__helper">{f.helper}</span>{/if}
+            </label>
+          {/each}
+
+          <div class="provider__actions">
+            <button class="btn btn--primary" onclick={() => saveProvider(p.id)}>
+              {saved === p.id ? '已保存 ✓' : '保存'}
+            </button>
+            <button
+              class="btn"
+              disabled={defaultProviderId === p.id}
+              onclick={() => setDefault(p.id)}
+            >
+              设为默认
+            </button>
+            {#if isCustom(p.id)}
+              <button class="btn btn--danger" onclick={() => deleteCustom(p.id, p.displayName)}>
+                删除
+              </button>
+            {/if}
+          </div>
+        </div>
+      </details>
+    {/each}
+  </section>
+
+  <section class="card">
+    <h2>添加自定义服务商</h2>
+    <p class="muted">兼容 OpenAI Chat Completions 接口的任意端点（含自建代理）。</p>
+    <div class="row">
+      <label class="field">
+        <span class="field__label">名称 *</span>
+        <input bind:value={newName} placeholder="My LLM" />
+      </label>
+      <label class="field">
+        <span class="field__label">默认模型</span>
+        <input bind:value={newModel} placeholder="gpt-4o-mini" />
+      </label>
+    </div>
+    <label class="field">
+      <span class="field__label">Endpoint *</span>
+      <input bind:value={newEndpoint} placeholder="https://host/v1/chat/completions" />
+    </label>
+    {#if addError}<p class="error" role="alert">{addError}</p>{/if}
+    <button class="btn btn--primary" onclick={addCustom}>添加</button>
+  </section>
+
+  <section class="card">
+    <h2>已授权的服务商域名</h2>
+    {#if grantedHosts.length}
+      <ul class="hosts">
+        {#each grantedHosts as h (h)}<li>{h}</li>{/each}
+      </ul>
+    {:else}
+      <p class="muted">尚未授权任何域名。首次翻译时会请求对应服务商域名的访问权限。</p>
+    {/if}
   </section>
 </main>
 
@@ -24,29 +276,151 @@
     flex-direction: column;
     gap: var(--space-5);
   }
-
   .options__header h1 {
     margin: 0 0 var(--space-2);
     font-size: var(--fs-xl);
     font-weight: var(--fw-bold);
   }
-
   .card {
     padding: var(--space-5);
     background: var(--color-surface);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-md);
   }
-
   .card h2 {
-    margin: 0 0 var(--space-2);
+    margin: 0 0 var(--space-3);
     font-size: var(--fs-lg);
     font-weight: var(--fw-medium);
   }
-
   .muted {
-    margin: 0;
+    margin: 0 0 var(--space-3);
     color: var(--color-muted-fg);
     font-size: var(--fs-sm);
+  }
+  .row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-3);
+  }
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    margin-bottom: var(--space-3);
+  }
+  .field__label {
+    font-size: var(--fs-sm);
+    font-weight: var(--fw-medium);
+    color: var(--color-muted-fg);
+  }
+  .field__helper {
+    font-size: var(--fs-xs);
+    color: var(--color-muted-fg);
+  }
+  select,
+  input,
+  textarea {
+    width: 100%;
+    padding: var(--space-2) var(--space-3);
+    font: inherit;
+    color: var(--color-fg);
+    background: var(--color-bg);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    box-sizing: border-box;
+  }
+  textarea {
+    resize: vertical;
+  }
+  .pw {
+    display: flex;
+    gap: var(--space-2);
+  }
+  .pw__toggle {
+    flex: 0 0 auto;
+    padding: 0 var(--space-3);
+    font: inherit;
+    font-size: var(--fs-sm);
+    color: var(--color-primary);
+    background: transparent;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+  }
+  .provider {
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    margin-bottom: var(--space-2);
+    padding: var(--space-3);
+  }
+  .provider summary {
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .provider__name {
+    font-weight: var(--fw-medium);
+  }
+  .provider__kind {
+    font-size: var(--fs-xs);
+    color: var(--color-muted-fg);
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    padding: 0 var(--space-2);
+  }
+  .badge {
+    font-size: var(--fs-xs);
+    color: var(--color-on-primary);
+    background: var(--color-primary);
+    border-radius: 999px;
+    padding: 0 var(--space-2);
+  }
+  .provider__body {
+    margin-top: var(--space-3);
+  }
+  .provider__actions {
+    display: flex;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+  }
+  .btn {
+    padding: var(--space-2) var(--space-4);
+    font: inherit;
+    font-size: var(--fs-sm);
+    color: var(--color-fg);
+    background: var(--color-bg);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+  }
+  .btn:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+  .btn--primary {
+    color: var(--color-on-primary);
+    background: var(--color-primary);
+    border-color: transparent;
+  }
+  .btn--danger {
+    margin-left: auto;
+    color: var(--color-on-danger);
+    background: var(--color-danger);
+    border-color: transparent;
+  }
+  .error {
+    margin: 0 0 var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    font-size: var(--fs-sm);
+    color: var(--color-on-danger);
+    background: var(--color-danger);
+    border-radius: var(--radius-sm);
+  }
+  .hosts {
+    margin: 0;
+    padding-left: var(--space-4);
+    font-size: var(--fs-sm);
+    color: var(--color-muted-fg);
   }
 </style>
