@@ -112,7 +112,6 @@
 <main class="options">
   <header class="options__header">
     <h1>Silent Translator · 设置</h1>
-    <p class="muted">隐私优先 · 无第三方中转 · 无遥测 · 密钥仅存本地</p>
   </header>
 
   <section class="card">

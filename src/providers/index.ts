@@ -26,13 +26,13 @@ const OPENAI_COMPAT = [
     id: 'deepseek',
     displayName: 'DeepSeek',
     defaultEndpoint: 'https://api.deepseek.com/v1/chat/completions',
-    defaultModel: 'deepseek-chat',
+    defaultModel: 'deepseek-v4-flash',
   },
   {
     id: 'doubao',
     displayName: '豆包',
     defaultEndpoint: 'https://ark.cn-beijing.volces.com/api/v3/chat/completions',
-    defaultModel: 'doubao-seed-1-6',
+    defaultModel: 'doubao-seed-2.0-lite',
   },
 ] as const;
 

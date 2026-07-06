@@ -129,10 +129,6 @@
 <main class="panel">
   <header class="panel__header">
     <h1 class="panel__title">Silent Translator</h1>
-    <span class="panel__secure" title="所有请求直连你配置的服务商，密钥仅存本地">
-      <span class="dot" aria-hidden="true"></span>
-      直连 · 本地
-    </span>
   </header>
 
   <div class="langbar">
@@ -214,7 +210,7 @@
   <details class="config">
     <summary>服务商配置</summary>
     <p class="config__hint">
-      密钥仅保存在本地。完整设置将在设置页管理 ——
+      完整设置在设置页管理 ——
       <button class="linkbtn" onclick={openOptions}>打开设置页</button>
     </p>
     {#if meta}
@@ -269,19 +265,6 @@
     font-size: var(--fs-lg);
     font-weight: var(--fw-bold);
     letter-spacing: -0.01em;
-  }
-  .panel__secure {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-1);
-    font-size: var(--fs-xs);
-    color: var(--color-secure);
-  }
-  .panel__secure .dot {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: var(--color-secure);
   }
 
   .langbar {
