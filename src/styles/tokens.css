@@ -60,34 +60,64 @@
   /* ---- Z-index scale (§5 z-index-management) ---- */
   --z-toast: 2147483000;
 
-  /* ---- Semantic colors — LIGHT (§6) ---- */
-  --color-bg: #f6f7f9;
+  /* ---- Semantic colors — LIGHT: white bg / black text ---- */
+  --color-bg: #ffffff;
   --color-surface: #ffffff;
-  --color-fg: #0f172a;
-  --color-muted-fg: #64748b;
-  --color-border: #e5e7eb;
+  --color-fg: #000000;
+  --color-muted-fg: #555555;
+  --color-border: #d4d4d4;
 
-  --color-primary: #0d9488; /* teal — focus/action */
+  --color-primary: #0d9488; /* teal — focus/action accent */
   --color-on-primary: #ffffff;
   --color-primary-hover: #0f766e;
 
-  --color-secondary: #334155;
+  --color-secondary: #333333;
 
-  --color-secure: #16a34a; /* "direct & local" status (WCAG-safe green on light) */
+  --color-secure: #16a34a; /* status accent */
   --color-danger: #dc2626;
   --color-on-danger: #ffffff;
 
   --color-ring: #0d9488;
 }
 
+/*
+ * Theme is driven by the data-theme attribute on <html>, set from
+ * settings.theme by src/core/theme.ts (applyTheme). 'system' is resolved to a
+ * concrete light/dark in JS. Light = white bg / black text; Dark = black bg /
+ * white text.
+ */
+:root[data-theme='dark'] {
+  --color-bg: #000000;
+  --color-surface: #141414;
+  --color-fg: #ffffff;
+  --color-muted-fg: #a3a3a3;
+  --color-border: rgba(255, 255, 255, 0.16);
+
+  --color-primary: #2dd4bf;
+  --color-on-primary: #04201d;
+  --color-primary-hover: #5eead4;
+
+  --color-secondary: #cbd5e1;
+
+  --color-secure: #4ade80;
+  --color-danger: #f87171;
+  --color-on-danger: #1a0000;
+
+  --color-ring: #2dd4bf;
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.5);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.6);
+}
+
+/* Pre-JS fallback for 'system' users (before data-theme is set) — avoids a
+   flash of the wrong theme on load. */
 @media (prefers-color-scheme: dark) {
-  :root {
-    /* Desaturated / lighter tonal variants, not inverted (§6 color-dark-mode) */
-    --color-bg: #0f172a;
-    --color-surface: #1e293b;
-    --color-fg: #f1f5f9;
-    --color-muted-fg: #94a3b8;
-    --color-border: rgba(255, 255, 255, 0.1);
+  :root:not([data-theme]) {
+    --color-bg: #000000;
+    --color-surface: #141414;
+    --color-fg: #ffffff;
+    --color-muted-fg: #a3a3a3;
+    --color-border: rgba(255, 255, 255, 0.16);
 
     --color-primary: #2dd4bf;
     --color-on-primary: #04201d;
@@ -101,8 +131,8 @@
 
     --color-ring: #2dd4bf;
 
-    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
-    --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.5);
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.5);
+    --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.6);
   }
 }
 

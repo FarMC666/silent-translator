@@ -10,6 +10,9 @@ dist/
 .env.*
 *.key
 
+# Icon source art (large; the resized icons in public/icons are committed)
+/Gemini_Generated_Image_*.png
+
 # OS / editor
 .DS_Store
 Thumbs.db

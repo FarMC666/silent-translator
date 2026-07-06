@@ -10,9 +10,15 @@
     removeCustomProvider,
   } from '@/core/storage';
   import { markTargetLangUserSet } from '@/core/language';
+  import { applyTheme, watchSystemTheme } from '@/core/theme';
   import { TARGET_LANGS, SOURCE_LANGS } from '@/core/langs';
   import type { ProviderMeta } from '@/providers/types';
-  import type { StoredProviderConfig, CustomProviderSpec, SourceLang } from '@/shared/types';
+  import type {
+    StoredProviderConfig,
+    CustomProviderSpec,
+    SourceLang,
+    ThemePref,
+  } from '@/shared/types';
 
   const registry = getRegistry();
 
@@ -21,6 +27,7 @@
   let defaultProviderId = $state<string | null>(null);
   let targetLang = $state('en');
   let sourceLang = $state<SourceLang>('auto');
+  let theme = $state<ThemePref>('system');
   let grantedHosts = $state<string[]>([]);
   let reveal = $state<Record<string, boolean>>({});
   let saved = $state<string | null>(null);
@@ -34,6 +41,9 @@
     await syncCustomProviders();
     await refresh();
   });
+
+  // Live-update when the OS scheme changes while preference is 'system'.
+  onMount(() => watchSystemTheme(() => theme));
 
   async function refresh() {
     const state = await loadState();
@@ -49,7 +59,15 @@
     defaultProviderId = state.settings.defaultProviderId;
     targetLang = state.settings.targetLang ?? targetLang;
     sourceLang = state.settings.sourceLang;
+    theme = state.settings.theme;
+    applyTheme(theme);
     grantedHosts = state.grantedHosts;
+  }
+
+  async function setTheme(pref: ThemePref) {
+    theme = pref;
+    applyTheme(pref);
+    await patchSettings({ theme: pref });
   }
 
   function flashSaved(id: string) {
@@ -113,6 +131,21 @@
   <header class="options__header">
     <h1>Silent Translator · 设置</h1>
   </header>
+
+  <section class="card">
+    <h2>主题</h2>
+    <div class="seg" role="group" aria-label="界面主题">
+      <button class="seg__btn" class:seg__btn--on={theme === 'system'} onclick={() => setTheme('system')}>
+        跟随系统
+      </button>
+      <button class="seg__btn" class:seg__btn--on={theme === 'light'} onclick={() => setTheme('light')}>
+        浅色
+      </button>
+      <button class="seg__btn" class:seg__btn--on={theme === 'dark'} onclick={() => setTheme('dark')}>
+        深色
+      </button>
+    </div>
+  </section>
 
   <section class="card">
     <h2>默认语言</h2>
@@ -300,6 +333,30 @@
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: var(--space-3);
+  }
+  .seg {
+    display: inline-flex;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+  }
+  .seg__btn {
+    padding: var(--space-2) var(--space-4);
+    font: inherit;
+    font-size: var(--fs-sm);
+    color: var(--color-fg);
+    background: var(--color-bg);
+    border: none;
+    border-right: 1px solid var(--color-border);
+    cursor: pointer;
+    transition: background var(--dur-fast) var(--ease-out);
+  }
+  .seg__btn:last-child {
+    border-right: none;
+  }
+  .seg__btn--on {
+    color: var(--color-on-primary);
+    background: var(--color-primary);
   }
   .field {
     display: flex;

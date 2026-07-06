@@ -11,9 +11,10 @@
   import { loadState, upsertProvider, patchSettings } from '@/core/storage';
   import { resolveTargetLang, markTargetLangUserSet } from '@/core/language';
   import { translate, TranslateError } from '@/core/translate';
+  import { applyTheme, watchSystemTheme, type ResolvedTheme } from '@/core/theme';
   import { TARGET_LANGS, SOURCE_LANGS, labelFor } from '@/core/langs';
   import type { ProviderMeta } from '@/providers/types';
-  import type { StoredProviderConfig, SourceLang } from '@/shared/types';
+  import type { StoredProviderConfig, SourceLang, ThemePref } from '@/shared/types';
 
   const registry = getRegistry();
   let providers = $state<ProviderMeta[]>(registry.list());
@@ -29,6 +30,8 @@
   let loading = $state(false);
   let swapped = $state(false);
   let copied = $state(false);
+  let theme = $state<ThemePref>('system');
+  let resolvedTheme = $state<ResolvedTheme>('light');
   let controller: AbortController | undefined;
 
   const meta = $derived(registry.get(providerId)?.meta);
@@ -39,11 +42,22 @@
     await syncCustomProviders();
     providers = registry.list();
     const state = await loadState();
+    theme = state.settings.theme;
+    resolvedTheme = applyTheme(theme);
     targetLang = resolveTargetLang(state.settings, navigator.language || 'en');
     sourceLang = state.settings.sourceLang ?? 'auto';
     providerId = state.settings.defaultProviderId ?? providers[0]?.id ?? '';
     loadConfigFor(providerId, state.providers);
   });
+
+  // Live-update when the OS scheme changes while preference is 'system'.
+  onMount(() => watchSystemTheme(() => theme));
+
+  async function toggleTheme() {
+    theme = resolvedTheme === 'dark' ? 'light' : 'dark';
+    resolvedTheme = applyTheme(theme);
+    await patchSettings({ theme });
+  }
 
   function loadConfigFor(id: string, stored: StoredProviderConfig[]) {
     const existing = stored.find((p) => p.id === id);
@@ -129,6 +143,26 @@
 <main class="panel">
   <header class="panel__header">
     <h1 class="panel__title">Silent Translator</h1>
+    <button
+      class="iconbtn"
+      onclick={toggleTheme}
+      aria-label={resolvedTheme === 'dark' ? '切换到浅色模式' : '切换到深色模式'}
+      title={resolvedTheme === 'dark' ? '浅色模式' : '深色模式'}
+    >
+      {#if resolvedTheme === 'dark'}
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="2" />
+          <path
+            d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"
+            stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+        </svg>
+      {:else}
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"
+            stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+        </svg>
+      {/if}
+    </button>
   </header>
 
   <div class="langbar">
@@ -265,6 +299,24 @@
     font-size: var(--fs-lg);
     font-weight: var(--fw-bold);
     letter-spacing: -0.01em;
+  }
+  .iconbtn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    color: var(--color-muted-fg);
+    background: transparent;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition: color var(--dur-fast) var(--ease-out),
+      border-color var(--dur-fast) var(--ease-out);
+  }
+  .iconbtn:hover {
+    color: var(--color-primary);
+    border-color: var(--color-primary);
   }
 
   .langbar {
