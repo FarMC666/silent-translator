@@ -1,0 +1,115 @@
+/**
+ * Silent Translator — Design Tokens
+ * Source of truth: docs/PLAN.md §10, grounded in ui-ux-pro-max.
+ *
+ * Traceability:
+ *   spacing scale ....... §5 spacing-scale (4/8pt rhythm)
+ *   type scale .......... §6 font-scale / line-height / weight-hierarchy
+ *   semantic colors ..... §6 color-semantic / color-dark-mode; colors.csv (Productivity Tool teal)
+ *   status "secure" green §6; design-system Shield palette (#22C55E) demoted to status role
+ *   motion .............. §7 duration-timing / easing / exit-faster-than-enter
+ *
+ * Fonts: system stack only — no Google Fonts CDN (privacy, §11 / §14.7).
+ */
+
+:root {
+  /* ---- Spacing (§5) ---- */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+
+  /* ---- Typography (§6) ---- */
+  --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue',
+    Arial, 'Noto Sans', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --font-mono: ui-monospace, 'SFMono-Regular', 'Cascadia Code', 'Roboto Mono', Menlo,
+    Consolas, monospace;
+
+  --fs-xs: 12px;
+  --fs-sm: 14px;
+  --fs-base: 16px;
+  --fs-lg: 18px;
+  --fs-xl: 24px;
+  --fs-2xl: 32px;
+
+  --fw-regular: 400;
+  --fw-medium: 500;
+  --fw-bold: 700;
+
+  --lh-body: 1.5;
+  --lh-tight: 1.25;
+
+  /* ---- Radius ---- */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+
+  /* ---- Motion (§7) ---- */
+  --dur-fast: 180ms;
+  --dur-exit: 120ms; /* exit-faster-than-enter (~65%) */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+
+  /* ---- Elevation ---- */
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.1);
+
+  /* ---- Z-index scale (§5 z-index-management) ---- */
+  --z-toast: 2147483000;
+
+  /* ---- Semantic colors — LIGHT (§6) ---- */
+  --color-bg: #f6f7f9;
+  --color-surface: #ffffff;
+  --color-fg: #0f172a;
+  --color-muted-fg: #64748b;
+  --color-border: #e5e7eb;
+
+  --color-primary: #0d9488; /* teal — focus/action */
+  --color-on-primary: #ffffff;
+  --color-primary-hover: #0f766e;
+
+  --color-secondary: #334155;
+
+  --color-secure: #16a34a; /* "direct & local" status (WCAG-safe green on light) */
+  --color-danger: #dc2626;
+  --color-on-danger: #ffffff;
+
+  --color-ring: #0d9488;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    /* Desaturated / lighter tonal variants, not inverted (§6 color-dark-mode) */
+    --color-bg: #0f172a;
+    --color-surface: #1e293b;
+    --color-fg: #f1f5f9;
+    --color-muted-fg: #94a3b8;
+    --color-border: rgba(255, 255, 255, 0.1);
+
+    --color-primary: #2dd4bf;
+    --color-on-primary: #04201d;
+    --color-primary-hover: #5eead4;
+
+    --color-secondary: #cbd5e1;
+
+    --color-secure: #4ade80;
+    --color-danger: #f87171;
+    --color-on-danger: #1a0000;
+
+    --color-ring: #2dd4bf;
+
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+    --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.5);
+  }
+}
+
+/* Respect reduced motion globally (§7 reduced-motion) */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-fast: 0ms;
+    --dur-exit: 0ms;
+  }
+}

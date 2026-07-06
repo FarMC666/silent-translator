@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+*.zip
+
+# Local secrets (should never exist, but guard anyway)
+.env
+.env.*
+*.key
+
+# OS / editor
+.DS_Store
+Thumbs.db
+
+# Vite / TS caches
+.vite/
+*.tsbuildinfo
+
+# Test coverage
+coverage/
