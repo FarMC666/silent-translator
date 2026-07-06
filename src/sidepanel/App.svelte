@@ -1,43 +1,51 @@
 <script lang="ts">
-  // Side panel (docs/PLAN.md §5.3). M2: minimal but functional translation.
-  // Config fields are rendered from provider.meta.configSchema (§6) so adding a
-  // provider needs no UI change. Swap button / auto-detect display / skeleton
-  // polish land in M4.
+  // Side panel (docs/PLAN.md §5.3 / §10). M4: full translation UI.
+  // Grounded in ui-ux-pro-max: single column + generous whitespace (Minimalism &
+  // Swiss), one primary CTA (§4 primary-action), swap micro-rotation (§7
+  // duration-timing / scale-feedback), skeleton loading (§7 loading-states),
+  // visible focus (§1 focus-states), reduced-motion via tokens (§7). Provider
+  // config lives in a progressive-disclosure section (§8) until M6 moves it to
+  // the options page. Fields render from provider.meta.configSchema (§6).
   import { onMount } from 'svelte';
   import { getRegistry } from '@/providers';
   import { loadState, upsertProvider, patchSettings } from '@/core/storage';
   import { resolveTargetLang, markTargetLangUserSet } from '@/core/language';
   import { translate, TranslateError } from '@/core/translate';
-  import { TARGET_LANGS } from '@/core/langs';
+  import { TARGET_LANGS, SOURCE_LANGS, labelFor } from '@/core/langs';
   import type { ProviderMeta } from '@/providers/types';
-  import type { StoredProviderConfig } from '@/shared/types';
+  import type { StoredProviderConfig, SourceLang } from '@/shared/types';
 
   const registry = getRegistry();
   const providers: ProviderMeta[] = registry.list();
 
   let providerId = $state(providers[0]?.id ?? '');
   let config = $state<StoredProviderConfig>({ id: '' });
+  let sourceLang = $state<SourceLang>('auto');
   let targetLang = $state('en');
   let input = $state('');
   let output = $state('');
   let detected = $state<string | undefined>(undefined);
   let error = $state('');
   let loading = $state(false);
+  let swapped = $state(false);
+  let copied = $state(false);
   let controller: AbortController | undefined;
 
   const meta = $derived(registry.get(providerId)?.meta);
+  const canSwap = $derived(sourceLang !== 'auto');
+  const charCount = $derived(input.length);
 
   onMount(async () => {
     const state = await loadState();
     targetLang = resolveTargetLang(state.settings, navigator.language || 'en');
+    sourceLang = state.settings.sourceLang ?? 'auto';
     providerId = state.settings.defaultProviderId ?? providers[0]?.id ?? '';
     loadConfigFor(providerId, state.providers);
   });
 
   function loadConfigFor(id: string, stored: StoredProviderConfig[]) {
     const existing = stored.find((p) => p.id === id);
-    const defaultEndpoint = registry.get(id)?.meta.defaultEndpoint;
-    config = existing ?? { id, endpoint: defaultEndpoint };
+    config = existing ?? { id, endpoint: registry.get(id)?.meta.defaultEndpoint };
   }
 
   async function onProviderChange() {
@@ -56,10 +64,29 @@
     await patchSettings(markTargetLangUserSet(targetLang));
   }
 
+  async function onSourceChange() {
+    await patchSettings({ sourceLang });
+  }
+
+  async function swap() {
+    if (!canSwap) return;
+    swapped = !swapped; // drives the 200ms rotation
+    const prevSource = sourceLang as string;
+    sourceLang = targetLang;
+    targetLang = prevSource;
+    // Also swap the texts so the previous result becomes the new input.
+    if (output) {
+      [input, output] = [output, input];
+      detected = undefined;
+    }
+    await patchSettings({ ...markTargetLangUserSet(targetLang), sourceLang });
+  }
+
   async function doTranslate() {
     error = '';
     output = '';
     detected = undefined;
+    copied = false;
     if (!input.trim()) {
       error = '请输入要翻译的文本。';
       return;
@@ -73,7 +100,7 @@
         text: input,
         providerId,
         to: targetLang,
-        from: 'auto',
+        from: sourceLang,
         signal: controller.signal,
       });
       output = result.text;
@@ -86,7 +113,14 @@
   }
 
   async function copyOut() {
-    if (output) await navigator.clipboard.writeText(output);
+    if (!output) return;
+    await navigator.clipboard.writeText(output);
+    copied = true;
+    setTimeout(() => (copied = false), 1500);
+  }
+
+  function openOptions() {
+    chrome.runtime.openOptionsPage?.();
   }
 </script>
 
@@ -99,61 +133,59 @@
     </span>
   </header>
 
-  <section class="controls">
-    <label class="field">
-      <span class="field__label">服务商</span>
-      <select bind:value={providerId} onchange={onProviderChange}>
-        {#each providers as p (p.id)}
-          <option value={p.id}>{p.displayName}</option>
+  <div class="langbar">
+    <label class="langbar__sel">
+      <span class="sr-only">源语言</span>
+      <select bind:value={sourceLang} onchange={onSourceChange} aria-label="源语言">
+        {#each SOURCE_LANGS as l (l.code)}
+          <option value={l.code}>{l.label}</option>
         {/each}
       </select>
     </label>
 
-    {#if meta}
-      {#each meta.configSchema as f (f.key)}
-        <label class="field">
-          <span class="field__label">{f.label}{f.required ? ' *' : ''}</span>
-          {#if f.type === 'select'}
-            <select
-              value={(config as unknown as Record<string, string>)[f.key] ?? f.options?.[0]?.value ?? ''}
-              onchange={(e) =>
-                (config = { ...config, [f.key]: (e.currentTarget as HTMLSelectElement).value })}
-            >
-              {#each f.options ?? [] as opt (opt.value)}
-                <option value={opt.value}>{opt.label}</option>
-              {/each}
-            </select>
-          {:else}
-            <input
-              type={f.type === 'password' ? 'password' : 'text'}
-              placeholder={f.placeholder ?? ''}
-              value={(config as unknown as Record<string, string>)[f.key] ?? ''}
-              oninput={(e) =>
-                (config = { ...config, [f.key]: (e.currentTarget as HTMLInputElement).value })}
-              onblur={persistConfig}
-            />
-          {/if}
-          {#if f.helper}<span class="field__helper">{f.helper}</span>{/if}
-        </label>
-      {/each}
-    {/if}
+    <button
+      class="swap"
+      class:swap--spun={swapped}
+      onclick={swap}
+      disabled={!canSwap}
+      aria-label="互换源语言与目标语言"
+      title={canSwap ? '互换语言' : '自动识别时无法互换'}
+    >
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M7 4v13M7 4L4 7M7 4l3 3M17 20V7M17 20l3-3M17 20l-3-3"
+          stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+      </svg>
+    </button>
 
-    <label class="field">
-      <span class="field__label">目标语言</span>
-      <select bind:value={targetLang} onchange={onTargetChange}>
+    <label class="langbar__sel">
+      <span class="sr-only">目标语言</span>
+      <select bind:value={targetLang} onchange={onTargetChange} aria-label="目标语言">
         {#each TARGET_LANGS as l (l.code)}
           <option value={l.code}>{l.label}</option>
         {/each}
       </select>
     </label>
-  </section>
+  </div>
 
-  <textarea
-    class="io"
-    bind:value={input}
-    placeholder="输入或粘贴要翻译的文本…"
-    rows="5"
-  ></textarea>
+  <div class="io-wrap">
+    <textarea
+      class="io"
+      bind:value={input}
+      placeholder="输入或粘贴要翻译的文本…"
+      rows="5"
+      aria-label="待翻译文本"
+    ></textarea>
+    <span class="io__count">{charCount}</span>
+  </div>
+
+  <label class="provider">
+    <span class="provider__label">服务商</span>
+    <select bind:value={providerId} onchange={onProviderChange} aria-label="翻译服务商">
+      {#each providers as p (p.id)}
+        <option value={p.id}>{p.displayName}</option>
+      {/each}
+    </select>
+  </label>
 
   <button class="cta" onclick={doTranslate} disabled={loading}>
     {loading ? '翻译中…' : '翻译'}
@@ -163,15 +195,57 @@
     <p class="error" role="alert">{error}</p>
   {/if}
 
-  {#if output}
-    <section class="result">
+  {#if loading}
+    <div class="skeleton" aria-hidden="true">
+      <span></span><span></span><span class="short"></span>
+    </div>
+  {:else if output}
+    <section class="result" aria-live="polite">
       {#if detected}
-        <p class="result__meta">检测到源语言：{detected}</p>
+        <p class="result__meta">检测到源语言：{labelFor(detected)}</p>
       {/if}
       <div class="result__text">{output}</div>
-      <button class="ghost" onclick={copyOut}>复制</button>
+      <button class="ghost" onclick={copyOut}>{copied ? '已复制' : '复制'}</button>
     </section>
   {/if}
+
+  <details class="config">
+    <summary>服务商配置</summary>
+    <p class="config__hint">
+      密钥仅保存在本地。完整设置将在设置页管理 ——
+      <button class="linkbtn" onclick={openOptions}>打开设置页</button>
+    </p>
+    {#if meta}
+      {#each meta.configSchema as f (f.key)}
+        {#if f.type !== 'textarea'}
+          <label class="field">
+            <span class="field__label">{f.label}{f.required ? ' *' : ''}</span>
+            {#if f.type === 'select'}
+              <select
+                value={(config as unknown as Record<string, string>)[f.key] ?? f.options?.[0]?.value ?? ''}
+                onchange={(e) =>
+                  (config = { ...config, [f.key]: (e.currentTarget as HTMLSelectElement).value })}
+              >
+                {#each f.options ?? [] as opt (opt.value)}
+                  <option value={opt.value}>{opt.label}</option>
+                {/each}
+              </select>
+            {:else}
+              <input
+                type={f.type === 'password' ? 'password' : 'text'}
+                placeholder={f.placeholder ?? ''}
+                value={(config as unknown as Record<string, string>)[f.key] ?? ''}
+                oninput={(e) =>
+                  (config = { ...config, [f.key]: (e.currentTarget as HTMLInputElement).value })}
+                onblur={persistConfig}
+              />
+            {/if}
+            {#if f.helper}<span class="field__helper">{f.helper}</span>{/if}
+          </label>
+        {/if}
+      {/each}
+    {/if}
+  </details>
 </main>
 
 <style>
@@ -207,25 +281,64 @@
     border-radius: 50%;
     background: var(--color-secure);
   }
-  .controls {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
+
+  .langbar {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: var(--space-2);
   }
-  .field {
+  .langbar__sel {
+    display: block;
+  }
+  .swap {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    color: var(--color-primary);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition: transform var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out);
+  }
+  .swap:hover:not(:disabled) {
+    background: var(--color-bg);
+  }
+  .swap:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+  .swap--spun {
+    transform: rotate(180deg);
+  }
+
+  .io-wrap {
+    position: relative;
+  }
+  .io__count {
+    position: absolute;
+    right: var(--space-2);
+    bottom: var(--space-2);
+    font-family: var(--font-mono);
+    font-size: var(--fs-xs);
+    color: var(--color-muted-fg);
+    font-variant-numeric: tabular-nums;
+  }
+  .provider {
     display: flex;
     flex-direction: column;
     gap: var(--space-1);
   }
+  .provider__label,
   .field__label {
     font-size: var(--fs-sm);
     font-weight: var(--fw-medium);
     color: var(--color-muted-fg);
   }
-  .field__helper {
-    font-size: var(--fs-xs);
-    color: var(--color-muted-fg);
-  }
+
   select,
   input,
   .io {
@@ -239,8 +352,9 @@
   }
   .io {
     resize: vertical;
-    min-height: 96px;
+    min-height: 112px;
   }
+
   .cta {
     padding: var(--space-3);
     font: inherit;
@@ -259,6 +373,7 @@
     opacity: 0.5;
     cursor: default;
   }
+
   .error {
     margin: 0;
     padding: var(--space-2) var(--space-3);
@@ -267,6 +382,42 @@
     background: var(--color-danger);
     border-radius: var(--radius-sm);
   }
+
+  .skeleton {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+  }
+  .skeleton span {
+    height: 12px;
+    border-radius: 4px;
+    background: linear-gradient(
+      90deg,
+      var(--color-border) 25%,
+      var(--color-bg) 50%,
+      var(--color-border) 75%
+    );
+    background-size: 200% 100%;
+    animation: shimmer 1.2s ease-in-out infinite;
+  }
+  .skeleton span.short {
+    width: 60%;
+  }
+  @keyframes shimmer {
+    to {
+      background-position: -200% 0;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .skeleton span {
+      animation: none;
+    }
+  }
+
   .result {
     display: flex;
     flex-direction: column;
@@ -295,5 +446,53 @@
     border: 1px solid var(--color-border);
     border-radius: var(--radius-sm);
     cursor: pointer;
+  }
+
+  .config {
+    border-top: 1px solid var(--color-border);
+    padding-top: var(--space-3);
+  }
+  .config summary {
+    font-size: var(--fs-sm);
+    font-weight: var(--fw-medium);
+    color: var(--color-muted-fg);
+    cursor: pointer;
+  }
+  .config__hint {
+    margin: var(--space-2) 0;
+    font-size: var(--fs-xs);
+    color: var(--color-muted-fg);
+  }
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    margin-top: var(--space-2);
+  }
+  .field__helper {
+    font-size: var(--fs-xs);
+    color: var(--color-muted-fg);
+  }
+  .linkbtn {
+    padding: 0;
+    font: inherit;
+    font-size: var(--fs-xs);
+    color: var(--color-primary);
+    background: none;
+    border: none;
+    cursor: pointer;
+    text-decoration: underline;
+  }
+
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
   }
 </style>
