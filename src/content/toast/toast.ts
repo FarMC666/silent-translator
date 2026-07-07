@@ -4,9 +4,9 @@
  * "Quiet by default": small, low-elevation, anchored near the selection, enters
  * with translateY+opacity and exits faster (§7 exit-faster-than-enter), fully
  * skipped under prefers-reduced-motion. It never steals focus (aria-live=polite,
- * §8 toast-accessibility), auto-dismisses in 3–5s, and closes on Esc / outside
- * click / timeout. Rendered inside a Shadow DOM so the host page's CSS cannot
- * affect it and vice-versa (§11 isolation). Singleton — re-invoking replaces it.
+ * §8 toast-accessibility), and closes on Esc / outside click / the close button.
+ * Rendered inside a Shadow DOM so the host page's CSS cannot affect it and
+ * vice-versa (§11 isolation). Singleton — re-invoking replaces it.
  */
 
 import type { ToastData } from '@/shared/types';
@@ -56,15 +56,13 @@ export function computeToastPosition(
 }
 
 let host: HTMLElement | undefined;
-let dismissTimer: number | undefined;
 let onDocClick: ((e: MouseEvent) => void) | undefined;
 let onKey: ((e: KeyboardEvent) => void) | undefined;
 
 export function destroyToast(): void {
-  if (dismissTimer) window.clearTimeout(dismissTimer);
   if (onDocClick) document.removeEventListener('mousedown', onDocClick, true);
   if (onKey) document.removeEventListener('keydown', onKey, true);
-  dismissTimer = onDocClick = onKey = undefined;
+  onDocClick = onKey = undefined;
   host?.remove();
   host = undefined;
 }
@@ -80,6 +78,9 @@ const STYLE = `
   z-index: 2147483000;
   width: 320px;
   max-width: calc(100vw - 24px);
+  max-height: calc(100vh - 24px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   box-sizing: border-box;
   padding: 12px 14px;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'PingFang SC',
@@ -194,21 +195,21 @@ export function showToast(data: ToastData, anchor: DOMRect | null): void {
   shadow.appendChild(card);
   document.documentElement.appendChild(host);
 
-  const pos = computeToastPosition(anchor, {
-    width: window.innerWidth,
-    height: window.innerHeight,
-  });
+  const vp = { width: window.innerWidth, height: window.innerHeight };
+  const pos = computeToastPosition(anchor, vp);
   card.style.left = `${pos.left}px`;
   card.style.top = `${pos.top}px`;
 
+  // Re-clamp using the actual rendered size now that content has real layout —
+  // long translations can be far taller than the default EST_H guess, and
+  // without this the card can be positioned so it overflows the viewport.
+  const rect = card.getBoundingClientRect();
+  const pos2 = computeToastPosition(anchor, vp, { w: rect.width, h: rect.height });
+  card.style.left = `${pos2.left}px`;
+  card.style.top = `${pos2.top}px`;
+
   // Enter animation (skipped instantly under reduced motion via CSS).
   requestAnimationFrame(() => card.classList.add('show'));
-
-  // Auto-dismiss only for terminal states (not while loading).
-  if (data.state !== 'loading') {
-    const ms = data.dismissMs ?? 4000;
-    dismissTimer = window.setTimeout(() => dismiss(), ms);
-  }
 
   onKey = (e) => {
     if (e.key === 'Escape') dismiss();

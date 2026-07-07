@@ -52,7 +52,7 @@ describe('storage', () => {
     const area = makeFakeArea({ [ROOT_KEY]: { settings: { theme: 'light' } } });
     const state = await loadState(area);
     expect(state.settings.theme).toBe('light');
-    expect(state.settings.toast.autoDismissMs).toBe(4000); // default filled in
+    expect(state.settings.defaultProviderId).toBe(null); // default filled in
   });
 
   it('patchSettings updates only given keys', async () => {

@@ -67,7 +67,6 @@ async function routeTranslateSelection(text: string, tabId: number): Promise<voi
       text: result.text,
       detectedSourceLang: result.detectedSourceLang,
       providerName,
-      dismissMs: state.settings.toast.autoDismissMs,
     });
   } catch (e) {
     const message =

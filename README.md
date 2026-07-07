@@ -7,7 +7,7 @@
 ## Features
 
 - **Side panel translation** — pick source/target language (auto-detect supported), swap languages with one click, translate, copy the result.
-- **Select-to-translate anywhere** — select text on any page, right-click → "Translate with Silent Translator", and a small toast pops up near your selection with the translation. Rendered in a Shadow DOM so it never leaks styles into the host page; auto-dismisses after a few seconds, or close it with `Esc` / a click outside.
+- **Select-to-translate anywhere** — select text on any page, right-click → "Translate with Silent Translator", and a small toast pops up near your selection with the translation. Rendered in a Shadow DOM so it never leaks styles into the host page; close it with `Esc` or a click outside.
 - **Provider management (Options page)** — configure any built-in provider, add unlimited custom OpenAI-compatible endpoints (your own proxy, a self-hosted model, etc.), per-provider API key / model / endpoint / system-prompt overrides, set a default provider and default languages, review which provider domains you've granted access to.
 
 ## Built-in providers

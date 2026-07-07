@@ -17,17 +17,12 @@ export interface StoredProviderConfig {
   extra?: Record<string, unknown>;
 }
 
-export interface ToastSettings {
-  autoDismissMs: number; // default 4000 (§8, 3–5s window)
-}
-
 export interface AppSettings {
   targetLang: LangCode | null; // null = never manually set (§8)
   sourceLang: SourceLang;
   targetLangUserSet: boolean;
   defaultProviderId: string | null;
   theme: ThemePref;
-  toast: ToastSettings;
 }
 
 /** A user-added custom provider (OpenAI-compatible). Registered at runtime (§6). */
@@ -55,7 +50,6 @@ export const DEFAULT_SETTINGS: AppSettings = {
   targetLangUserSet: false,
   defaultProviderId: null,
   theme: 'system',
-  toast: { autoDismissMs: 4000 },
 };
 
 export const DEFAULT_STATE: StorageState = {
@@ -75,7 +69,6 @@ export interface ToastData {
   detectedSourceLang?: LangCode;
   providerName?: string;
   message?: string; // error message (error)
-  dismissMs?: number; // auto-dismiss (result), from settings.toast.autoDismissMs
 }
 
 export type RuntimeMessage =
