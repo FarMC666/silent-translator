@@ -39,7 +39,7 @@ document.addEventListener('selectionchange', () => {
 
 chrome.runtime.onMessage.addListener((message: RuntimeMessage) => {
   if (message.type === 'SHOW_TOAST') {
-    showToast(message.toast, lastSelection.rect);
+    showToast(message.toast, lastSelection.rect, message.context);
   }
   return false;
 });

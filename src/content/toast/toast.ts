@@ -9,12 +9,13 @@
  * vice-versa (§11 isolation). Singleton — re-invoking replaces it.
  */
 
-import type { ToastData } from '@/shared/types';
+import type { ToastData, ToastContext, SourceLang, LangCode } from '@/shared/types';
+import { SOURCE_LANGS, TARGET_LANGS, labelFor } from '@/core/langs';
 
 const HOST_ID = 'silent-translator-toast-host';
 const MARGIN = 12;
 const TOAST_W = 320;
-const EST_H = 120;
+const EST_H = 170;
 
 interface Rect {
   left: number;
@@ -58,6 +59,14 @@ export function computeToastPosition(
 let host: HTMLElement | undefined;
 let onDocClick: ((e: MouseEvent) => void) | undefined;
 let onKey: ((e: KeyboardEvent) => void) | undefined;
+
+/** Toast contextual state — persisted between re-translations so selectors
+ *  keep their values even when the background sends a new SHOW_TOAST. */
+let currentCtx: ToastContext | undefined;
+let currentSourceLang: SourceLang = 'auto';
+let currentTargetLang: LangCode = 'en';
+let currentProviderId = '';
+let currentOriginalText = '';
 
 export function destroyToast(): void {
   if (onDocClick) document.removeEventListener('mousedown', onDocClick, true);
@@ -131,6 +140,67 @@ const STYLE = `
   animation: spin 0.7s linear infinite;
 }
 @keyframes spin { to { transform: rotate(360deg); } }
+/* ---- Language & provider selector rows ---- */
+.langbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+}
+.langbar select {
+  flex: 1;
+  min-width: 0;
+  max-width: 110px;
+  padding: 2px 4px;
+  font-size: 11px;
+  font-family: inherit;
+  color: #0f172a;
+  background: #f1f5f9;
+  border: 1px solid #e5e7eb;
+  border-radius: 4px;
+  cursor: pointer;
+  appearance: auto;
+}
+.langbar select:focus-visible {
+  outline: 2px solid #0d9488;
+  outline-offset: 1px;
+}
+.langbar .arrow {
+  flex-shrink: 0;
+  color: #94a3b8;
+  font-size: 12px;
+  line-height: 1;
+  user-select: none;
+}
+.providerbar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+}
+.providerbar select {
+  flex: 1;
+  min-width: 0;
+  padding: 2px 4px;
+  font-size: 11px;
+  font-family: inherit;
+  color: #0f172a;
+  background: #f1f5f9;
+  border: 1px solid #e5e7eb;
+  border-radius: 4px;
+  cursor: pointer;
+  appearance: auto;
+}
+.providerbar select:focus-visible {
+  outline: 2px solid #0d9488;
+  outline-offset: 1px;
+}
+.detected {
+  font-size: 11px;
+  color: #94a3b8;
+  margin-bottom: 4px;
+}
 @media (prefers-reduced-motion: reduce) {
   .card, .card.show, .card.hide { transition: none; }
   .spinner { animation: none; }
@@ -141,12 +211,31 @@ const STYLE = `
   .head, .close { color: #94a3b8; }
   .spinner { border-color: rgba(255,255,255,0.1); border-top-color: #2dd4bf; }
   .err { color: #f87171; }
+  .langbar select, .providerbar select {
+    color: #f1f5f9;
+    background: #334155;
+    border-color: rgba(255,255,255,0.1);
+  }
+  .langbar .arrow { color: #64748b; }
+  .detected { color: #64748b; }
 }
 `;
 
-/** Show (or replace) the toast with the given data, anchored near a selection rect. */
-export function showToast(data: ToastData, anchor: DOMRect | null): void {
+/** Show (or replace) the toast with the given data, anchored near a selection rect.
+ *  @param context optional ToastContext — when provided the toast renders language
+ *    and provider selectors so the user can change them on-the-fly. */
+export function showToast(data: ToastData, anchor: DOMRect | null, context?: ToastContext): void {
   destroyToast();
+
+  // Store context for re-translation callbacks (preserves user overrides across
+  // loading → result transitions).
+  if (context) {
+    currentCtx = context;
+    currentOriginalText = context.originalText;
+    currentSourceLang = context.sourceLang;
+    currentTargetLang = context.targetLang;
+    currentProviderId = context.currentProviderId;
+  }
 
   host = document.createElement('div');
   host.id = HOST_ID;
@@ -161,24 +250,66 @@ export function showToast(data: ToastData, anchor: DOMRect | null): void {
   card.setAttribute('role', 'status');
   card.setAttribute('aria-live', 'polite');
 
+  // ---- Header: language row + provider row ----
   const head = document.createElement('div');
   head.className = 'head';
-  const label = document.createElement('span');
-  label.textContent =
-    data.state === 'loading'
-      ? '翻译中…'
-      : data.state === 'error'
-        ? '翻译失败'
-        : data.providerName
-          ? `${data.providerName}${data.detectedSourceLang ? ` · ${data.detectedSourceLang}` : ''}`
-          : 'Silent Translator';
+
+  // Language bar (row 1): source select → target select · close button
+  const langbar = document.createElement('div');
+  langbar.className = 'langbar';
+
+  const srcSelect = document.createElement('select');
+  srcSelect.setAttribute('aria-label', '源语言');
+  for (const l of SOURCE_LANGS) {
+    const opt = document.createElement('option');
+    opt.value = l.code;
+    opt.textContent = l.label;
+    if (l.code === currentSourceLang) opt.selected = true;
+    srcSelect.appendChild(opt);
+  }
+
+  const arrow = document.createElement('span');
+  arrow.className = 'arrow';
+  arrow.textContent = '→';
+
+  const tgtSelect = document.createElement('select');
+  tgtSelect.setAttribute('aria-label', '目标语言');
+  for (const l of TARGET_LANGS) {
+    const opt = document.createElement('option');
+    opt.value = l.code;
+    opt.textContent = l.label;
+    if (l.code === currentTargetLang) opt.selected = true;
+    tgtSelect.appendChild(opt);
+  }
+
+  langbar.append(srcSelect, arrow, tgtSelect);
+
   const close = document.createElement('button');
   close.className = 'close';
   close.setAttribute('aria-label', '关闭');
   close.textContent = '×';
   close.addEventListener('click', () => dismiss());
-  head.append(label, close);
 
+  head.append(langbar, close);
+
+  // Provider bar (row 2)
+  const providerbar = document.createElement('div');
+  providerbar.className = 'providerbar';
+
+  const provSelect = document.createElement('select');
+  provSelect.setAttribute('aria-label', '翻译服务商');
+  if (currentCtx) {
+    for (const p of currentCtx.providers) {
+      const opt = document.createElement('option');
+      opt.value = p.id;
+      opt.textContent = p.displayName;
+      if (p.id === currentProviderId) opt.selected = true;
+      provSelect.appendChild(opt);
+    }
+  }
+  providerbar.appendChild(provSelect);
+
+  // ---- Body ----
   const bodyEl = document.createElement('div');
   if (data.state === 'loading') {
     bodyEl.className = 'spinner';
@@ -187,14 +318,52 @@ export function showToast(data: ToastData, anchor: DOMRect | null): void {
     bodyEl.className = 'text err';
     bodyEl.textContent = data.message ?? '翻译失败';
   } else {
-    bodyEl.className = 'text';
-    bodyEl.textContent = data.text ?? '';
+    // Show detected source language as a small label above the translated text
+    // (moved here from the old header label since the header now holds selectors).
+    if (data.detectedSourceLang) {
+      const detectedEl = document.createElement('div');
+      detectedEl.className = 'detected';
+      detectedEl.textContent = `检测到源语言：${labelFor(data.detectedSourceLang)}`;
+      bodyEl.appendChild(detectedEl);
+    }
+    const textEl = document.createElement('div');
+    textEl.className = 'text';
+    textEl.textContent = data.text ?? '';
+    bodyEl.appendChild(textEl);
   }
 
-  card.append(head, bodyEl);
+  card.append(head, providerbar, bodyEl);
   shadow.appendChild(card);
   document.documentElement.appendChild(host);
 
+  // ---- Wire change handlers (re-translate on any selector change) ----
+  const triggerReTranslate = () => {
+    if (!currentOriginalText) return;
+    chrome.runtime.sendMessage({
+      type: 'RECONFIGURE_AND_TRANSLATE',
+      text: currentOriginalText,
+      providerId: provSelect.value,
+      from: srcSelect.value as SourceLang,
+      to: tgtSelect.value,
+    }).catch(() => {
+      /* background may be unavailable — ignore */
+    });
+  };
+
+  srcSelect.addEventListener('change', () => {
+    currentSourceLang = srcSelect.value as SourceLang;
+    triggerReTranslate();
+  });
+  tgtSelect.addEventListener('change', () => {
+    currentTargetLang = tgtSelect.value;
+    triggerReTranslate();
+  });
+  provSelect.addEventListener('change', () => {
+    currentProviderId = provSelect.value;
+    triggerReTranslate();
+  });
+
+  // ---- Positioning ----
   const vp = { width: window.innerWidth, height: window.innerHeight };
   const pos = computeToastPosition(anchor, vp);
   card.style.left = `${pos.left}px`;
