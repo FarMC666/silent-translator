@@ -71,7 +71,27 @@ export interface ToastData {
   message?: string; // error message (error)
 }
 
+/** A provider entry in the toast's selector snapshot. */
+export interface ProviderOption {
+  id: string;
+  displayName: string;
+}
+
+/**
+ * Context assembled by the background worker so the toast can render language
+ * and provider selectors and issue re-translate requests without importing
+ * storage or provider modules.
+ */
+export interface ToastContext {
+  originalText: string;
+  sourceLang: SourceLang;
+  targetLang: LangCode;
+  providers: ProviderOption[];
+  currentProviderId: string;
+}
+
 export type RuntimeMessage =
   | { type: 'TRANSLATE_SELECTION'; text: string }
-  | { type: 'SHOW_TOAST'; toast: ToastData }
+  | { type: 'SHOW_TOAST'; toast: ToastData; context?: ToastContext }
+  | { type: 'RECONFIGURE_AND_TRANSLATE'; text: string; providerId: string; from: SourceLang; to: LangCode }
   | { type: 'PING' };
