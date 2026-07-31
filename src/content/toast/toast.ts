@@ -169,7 +169,7 @@ function buildBody(data: ToastData, i18n: ToastI18n): HTMLDivElement {
     if (data.detectedSourceLang) {
       const detectedEl = document.createElement('div');
       detectedEl.className = 'detected';
-      detectedEl.textContent = i18n.detectedLang.replace('$lang$', labelFor(data.detectedSourceLang));
+      detectedEl.textContent = i18n.detectedLang.replace('$1', labelFor(data.detectedSourceLang));
       el.appendChild(detectedEl);
     }
     const textEl = document.createElement('div');
