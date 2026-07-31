@@ -10,6 +10,7 @@
     removeCustomProvider,
   } from '@/core/storage';
   import { markTargetLangUserSet } from '@/core/language';
+  import { preAuthorizeProvider } from '@/core/translate';
   import { applyTheme, watchSystemTheme } from '@/core/theme';
   import { TARGET_LANGS, SOURCE_LANGS } from '@/core/langs';
   import type { ProviderMeta } from '@/providers/types';
@@ -80,6 +81,11 @@
 
   async function saveProvider(id: string) {
     await upsertProvider({ ...configs[id], id });
+    // Pre-authorize the provider's host permission so selection translation
+    // (which runs in a background SW without user gesture) works seamlessly.
+    if (configs[id].apiKey) {
+      preAuthorizeProvider(id).catch(() => { /* not critical if it fails */ });
+    }
     flashSaved(id);
   }
 
