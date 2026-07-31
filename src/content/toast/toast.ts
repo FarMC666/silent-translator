@@ -169,7 +169,7 @@ function buildBody(data: ToastData, i18n: ToastI18n): HTMLDivElement {
     if (data.detectedSourceLang) {
       const detectedEl = document.createElement('div');
       detectedEl.className = 'detected';
-      detectedEl.textContent = i18n.detectedLang.replace('$1', labelFor(data.detectedSourceLang));
+      detectedEl.textContent = i18n.detectedLang.replace('$LANG$', labelFor(data.detectedSourceLang));
       el.appendChild(detectedEl);
     }
     const textEl = document.createElement('div');
@@ -231,7 +231,7 @@ export function showToast(data: ToastData, anchor: DOMRect | null, context?: Toa
     provider: 'Translation provider',
     close: 'Close',
     translateFailed: 'Translation failed',
-    detectedLang: 'Detected source language: $1',
+    detectedLang: 'Detected source language: $LANG$',
     autoDetect: 'Auto-detect',
   };
 

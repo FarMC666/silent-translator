@@ -271,7 +271,7 @@
   {:else if output}
     <section class="result" aria-live="polite">
       {#if detected}
-        <p class="result__meta">{t('detectedLang').replace('$1', detected === 'auto' ? t(AUTO_DETECT_KEY) : labelFor(detected))}</p>
+        <p class="result__meta">{t('detectedLang').replace('$LANG$', detected === 'auto' ? t(AUTO_DETECT_KEY) : labelFor(detected))}</p>
       {/if}
       <div class="result__text">{output}</div>
       <button class="ghost" onclick={copyOut}>{copied ? t('copied') : t('copy')}</button>
