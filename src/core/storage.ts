@@ -78,9 +78,10 @@ async function decryptProviders(
 }
 
 /** Check if any provider has a plaintext (non-encrypted) apiKey. */
-function hasPlaintextKeys(providers: StoredProviderConfig[]): boolean {
+function _hasPlaintextKeys(providers: StoredProviderConfig[]): boolean {
   return providers.some((p) => p.apiKey && !p.apiKey.match(/^[A-Za-z0-9+/=]+$/));
 }
+void _hasPlaintextKeys; // reserved for migration logic
 
 export async function loadState(area: StorageArea = defaultArea()): Promise<StorageState> {
   const bag = await area.get(ROOT_KEY);

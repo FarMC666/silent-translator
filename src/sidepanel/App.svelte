@@ -141,6 +141,26 @@
   function openOptions() {
     chrome.runtime.openOptionsPage?.();
   }
+
+  async function translatePage() {
+    // Send message to current tab to start full-page translation.
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (!tab?.id) return;
+
+    // Resolve current state for the full-page context.
+    const state = await loadState();
+    const targetLangVal = resolveTargetLang(state.settings, navigator.language || 'en');
+
+    chrome.tabs.sendMessage(tab.id, {
+      type: 'FULL_PAGE_TRANSLATION_READY',
+      sourceLang: state.settings.sourceLang,
+      targetLang: targetLangVal,
+      providers: providers.map((p) => ({ id: p.id, displayName: p.displayName })),
+      currentProviderId: state.settings.defaultProviderId ?? providerId,
+    }).catch(() => {
+      /* tab may not support full-page translation */
+    });
+  }
 </script>
 
 <main class="panel">
@@ -224,6 +244,10 @@
 
   <button class="cta" onclick={doTranslate} disabled={loading}>
     {loading ? t('translating') : t('translate')}
+  </button>
+
+  <button class="ghost" onclick={translatePage}>
+    {t('translateCurrentPage')}
   </button>
 
   {#if error}

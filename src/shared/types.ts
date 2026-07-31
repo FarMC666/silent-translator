@@ -106,4 +106,6 @@ export type RuntimeMessage =
   | { type: 'SHOW_TOAST'; toast: ToastData; context?: ToastContext }
   | { type: 'RECONFIGURE_AND_TRANSLATE'; text: string; providerId: string; from: SourceLang; to: LangCode }
   | { type: 'START_FULL_PAGE_TRANSLATION' }
+  | { type: 'FULL_PAGE_TRANSLATION_READY'; sourceLang: SourceLang; targetLang: LangCode; providers: ProviderOption[]; currentProviderId: string }
+  | { type: 'TRANSLATE_CHUNK'; text: string; providerId: string; from: SourceLang; to: LangCode }
   | { type: 'PING' };

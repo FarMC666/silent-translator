@@ -1,10 +1,10 @@
 /**
- * Content script — selection detection + toast host (docs/PLAN.md §5.2).
+ * Content script — selection detection + toast host + full-page translation router
+ * (docs/PLAN.md §5.2).
  *
  * Lightweight, always-on selection listener (debounced) records the current
- * non-empty selection and anchor rect. When the background worker sends
- * SHOW_TOAST (after a right-click translate), we render the Shadow-DOM toast
- * near the last selection.
+ * non-empty selection and anchor rect. Routes SHOW_TOAST and full-page
+ * translation messages from the background worker.
  */
 
 import type { RuntimeMessage } from '@/shared/types';
@@ -37,12 +37,31 @@ document.addEventListener('selectionchange', () => {
   debounceTimer = window.setTimeout(captureSelection, DEBOUNCE_MS);
 });
 
+// ---- Message routing ----
+
 chrome.runtime.onMessage.addListener((message: RuntimeMessage) => {
   if (message.type === 'SHOW_TOAST') {
     showToast(message.toast, lastSelection.rect, message.context);
+  }
+  if (message.type === 'FULL_PAGE_TRANSLATION_READY') {
+    void startFullPage(message);
   }
   return false;
 });
 
 // Clean up if the page is navigating away.
 window.addEventListener('pagehide', () => destroyToast(), { once: true });
+
+// ---- Full-page translation bootstrap (dynamic import) ----
+
+async function startFullPage(
+  message: Extract<RuntimeMessage, { type: 'FULL_PAGE_TRANSLATION_READY' }>,
+): Promise<void> {
+  const { startFullPageTranslation } = await import('./fullpage/fullpage');
+  await startFullPageTranslation({
+    sourceLang: message.sourceLang,
+    targetLang: message.targetLang,
+    providers: message.providers,
+    currentProviderId: message.currentProviderId,
+  });
+}

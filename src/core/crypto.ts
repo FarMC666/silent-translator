@@ -61,7 +61,7 @@ async function deriveKey(salt: Uint8Array, extId: string): Promise<CryptoKey> {
   return crypto.subtle.deriveKey(
     {
       name: PBKDF2_ALGO,
-      salt,
+      salt: salt as BufferSource,
       iterations: ITERATIONS,
       hash: 'SHA-256',
     },

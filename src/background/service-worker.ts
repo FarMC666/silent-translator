@@ -67,6 +67,27 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, _sender, sendResp
     void routeReconfigureTranslate(message, tabId);
     return false;
   }
+  if (message.type === 'TRANSLATE_CHUNK') {
+    void (async () => {
+      try {
+        await syncCustomProviders();
+        const state = await loadState();
+        const to = message.to ?? resolveTargetLang(state.settings, navigator.language || 'en');
+        const from = message.from ?? state.settings.sourceLang;
+        const result = await translate({
+          text: message.text,
+          providerId: message.providerId,
+          to,
+          from,
+        });
+        sendResponse({ text: result.text });
+      } catch (e) {
+        const msg = e instanceof TranslateError || e instanceof Error ? e.message : t('errorTranslateFailed');
+        sendResponse({ error: msg });
+      }
+    })();
+    return true; // async response
+  }
   return false;
 });
 
@@ -186,9 +207,17 @@ async function routeReconfigureTranslate(
 // ---- Routing: full-page translate (right-click menu) ----
 
 async function routeTranslateFullPage(tabId: number): Promise<void> {
-  chrome.tabs.sendMessage(tabId, { type: 'START_FULL_PAGE_TRANSLATION' } satisfies RuntimeMessage).catch(
-    () => {
-      /* tab may not have content script */
-    },
-  );
+  await syncCustomProviders();
+  const state = await loadState();
+  const targetLang = resolveTargetLang(state.settings, navigator.language || 'en');
+
+  chrome.tabs.sendMessage(tabId, {
+    type: 'FULL_PAGE_TRANSLATION_READY',
+    sourceLang: state.settings.sourceLang,
+    targetLang,
+    providers: getRegistry().list().map((p) => ({ id: p.id, displayName: p.displayName })),
+    currentProviderId: state.settings.defaultProviderId ?? '',
+  } satisfies RuntimeMessage).catch(() => {
+    /* tab may not have content script */
+  });
 }
