@@ -9,7 +9,7 @@
  * request moved earlier in the call chain for selection translation.
  */
 
-import type { RuntimeMessage, ToastData, ToastContext, StorageState } from '@/shared/types';
+import type { RuntimeMessage, ToastData, ToastContext, ToastI18n, StorageState } from '@/shared/types';
 import { loadState } from '@/core/storage';
 import { resolveTargetLang } from '@/core/language';
 import { translate, TranslateError } from '@/core/translate';
@@ -18,15 +18,19 @@ import { getRegistry, syncCustomProviders } from '@/providers';
 const CONTEXT_MENU_ID_SELECTION = 'silent-translator-translate-selection';
 const CONTEXT_MENU_ID_PAGE = 'silent-translator-translate-page';
 
+function t(name: string, substitutions?: string | string[]): string {
+  return chrome.i18n.getMessage(name, substitutions) || name;
+}
+
 chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus.create({
     id: CONTEXT_MENU_ID_SELECTION,
-    title: '用 Silent Translator 翻译此段',
+    title: t('translateSelection'),
     contexts: ['selection'],
   });
   chrome.contextMenus.create({
     id: CONTEXT_MENU_ID_PAGE,
-    title: '用 Silent Translator 翻译此页面',
+    title: t('translatePage'),
     contexts: ['page'],
   });
 });
@@ -78,6 +82,17 @@ function sendToast(tabId: number, toast: ToastData, context?: ToastContext): voi
 
 // ---- Context builders ----
 
+function buildToastI18n(): ToastI18n {
+  return {
+    sourceLang: t('toastSourceLang'),
+    targetLang: t('toastTargetLang'),
+    provider: t('toastProvider'),
+    close: t('toastClose'),
+    translateFailed: t('toastTranslateFailed'),
+    detectedLang: t('toastDetectedLang'),
+  };
+}
+
 function buildToastContext(text: string, state: StorageState): ToastContext {
   return {
     originalText: text,
@@ -85,6 +100,7 @@ function buildToastContext(text: string, state: StorageState): ToastContext {
     targetLang: resolveTargetLang(state.settings, navigator.language || 'en'),
     providers: getRegistry().list().map((p) => ({ id: p.id, displayName: p.displayName })),
     currentProviderId: state.settings.defaultProviderId ?? '',
+    i18n: buildToastI18n(),
   };
 }
 
@@ -124,7 +140,7 @@ async function doTranslateAndToast(
     }, ctx);
   } catch (e) {
     const message =
-      e instanceof TranslateError || e instanceof Error ? e.message : '翻译失败，请重试。';
+      e instanceof TranslateError || e instanceof Error ? e.message : t('errorTranslateFailed');
     sendToast(tabId, { state: 'error', message }, ctx);
   }
 }
@@ -138,7 +154,7 @@ async function routeTranslateSelection(text: string, tabId: number): Promise<voi
 
   if (!providerId) {
     const ctx = buildToastContext(text, state);
-    sendToast(tabId, { state: 'error', message: '请先在侧边栏选择并配置翻译服务商。' }, ctx);
+    sendToast(tabId, { state: 'error', message: t('errorNoProvider') }, ctx);
     return;
   }
 

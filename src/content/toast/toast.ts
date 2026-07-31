@@ -13,7 +13,7 @@
  * a closure-backed singleton instead of module-level mutable variables.
  */
 
-import type { ToastData, ToastContext, SourceLang, LangCode } from '@/shared/types';
+import type { ToastData, ToastContext, ToastI18n, SourceLang, LangCode } from '@/shared/types';
 import { SOURCE_LANGS, TARGET_LANGS, labelFor } from '@/core/langs';
 import toastStyles from './toast.css?inline';
 
@@ -76,9 +76,9 @@ function reducedMotion(): boolean {
 
 // ---- HTML builders (stateless) ----
 
-function buildSourceSelect(currentLang: SourceLang): HTMLSelectElement {
+function buildSourceSelect(currentLang: SourceLang, i18n: ToastI18n): HTMLSelectElement {
   const sel = document.createElement('select');
-  sel.setAttribute('aria-label', '源语言');
+  sel.setAttribute('aria-label', i18n.sourceLang);
   for (const l of SOURCE_LANGS) {
     const opt = document.createElement('option');
     opt.value = l.code;
@@ -89,9 +89,9 @@ function buildSourceSelect(currentLang: SourceLang): HTMLSelectElement {
   return sel;
 }
 
-function buildTargetSelect(currentLang: LangCode): HTMLSelectElement {
+function buildTargetSelect(currentLang: LangCode, i18n: ToastI18n): HTMLSelectElement {
   const sel = document.createElement('select');
-  sel.setAttribute('aria-label', '目标语言');
+  sel.setAttribute('aria-label', i18n.targetLang);
   for (const l of TARGET_LANGS) {
     const opt = document.createElement('option');
     opt.value = l.code;
@@ -102,7 +102,7 @@ function buildTargetSelect(currentLang: LangCode): HTMLSelectElement {
   return sel;
 }
 
-function buildLangBar(sourceLang: SourceLang, targetLang: LangCode): HTMLDivElement {
+function buildLangBar(sourceLang: SourceLang, targetLang: LangCode, i18n: ToastI18n): HTMLDivElement {
   const bar = document.createElement('div');
   bar.className = 'langbar';
 
@@ -110,16 +110,17 @@ function buildLangBar(sourceLang: SourceLang, targetLang: LangCode): HTMLDivElem
   arrow.className = 'arrow';
   arrow.textContent = '→';
 
-  bar.append(buildSourceSelect(sourceLang), arrow, buildTargetSelect(targetLang));
+  bar.append(buildSourceSelect(sourceLang, i18n), arrow, buildTargetSelect(targetLang, i18n));
   return bar;
 }
 
 function buildProviderSelect(
   providers: ToastContext['providers'],
   currentProviderId: string,
+  i18n: ToastI18n,
 ): HTMLSelectElement {
   const sel = document.createElement('select');
-  sel.setAttribute('aria-label', '翻译服务商');
+  sel.setAttribute('aria-label', i18n.provider);
   for (const p of providers) {
     const opt = document.createElement('option');
     opt.value = p.id;
@@ -133,23 +134,24 @@ function buildProviderSelect(
 function buildProviderBar(
   providers: ToastContext['providers'],
   currentProviderId: string,
+  i18n: ToastI18n,
 ): HTMLDivElement {
   const bar = document.createElement('div');
   bar.className = 'providerbar';
-  bar.appendChild(buildProviderSelect(providers, currentProviderId));
+  bar.appendChild(buildProviderSelect(providers, currentProviderId, i18n));
   return bar;
 }
 
-function buildCloseButton(onDismiss: () => void): HTMLButtonElement {
+function buildCloseButton(onDismiss: () => void, i18n: ToastI18n): HTMLButtonElement {
   const btn = document.createElement('button');
   btn.className = 'close';
-  btn.setAttribute('aria-label', '关闭');
+  btn.setAttribute('aria-label', i18n.close);
   btn.textContent = '×';
   btn.addEventListener('click', onDismiss);
   return btn;
 }
 
-function buildBody(data: ToastData): HTMLDivElement {
+function buildBody(data: ToastData, i18n: ToastI18n): HTMLDivElement {
   const el = document.createElement('div');
   el.className = 'body-wrap';
 
@@ -161,13 +163,13 @@ function buildBody(data: ToastData): HTMLDivElement {
   } else if (data.state === 'error') {
     const msg = document.createElement('div');
     msg.className = 'text err';
-    msg.textContent = data.message ?? '翻译失败';
+    msg.textContent = data.message ?? i18n.translateFailed;
     el.appendChild(msg);
   } else {
     if (data.detectedSourceLang) {
       const detectedEl = document.createElement('div');
       detectedEl.className = 'detected';
-      detectedEl.textContent = `检测到源语言：${labelFor(data.detectedSourceLang)}`;
+      detectedEl.textContent = i18n.detectedLang.replace('$lang$', labelFor(data.detectedSourceLang));
       el.appendChild(detectedEl);
     }
     const textEl = document.createElement('div');
@@ -222,6 +224,16 @@ export function showToast(data: ToastData, anchor: DOMRect | null, context?: Toa
     };
   }
 
+  // Resolve i18n (from context or use English fallbacks)
+  const i18n: ToastI18n = context?.i18n ?? {
+    sourceLang: 'Source language',
+    targetLang: 'Target language',
+    provider: 'Translation provider',
+    close: 'Close',
+    translateFailed: 'Translation failed',
+    detectedLang: 'Detected source language: $lang$',
+  };
+
   // ---- Build DOM ----
   _host = document.createElement('div');
   _host.id = HOST_ID;
@@ -249,18 +261,18 @@ export function showToast(data: ToastData, anchor: DOMRect | null, context?: Toa
     window.setTimeout(destroyToast, 130);
   };
 
-  const langBar = buildLangBar(_state.sourceLang, _state.targetLang);
-  const closeBtn = buildCloseButton(dismiss);
+  const langBar = buildLangBar(_state.sourceLang, _state.targetLang, i18n);
+  const closeBtn = buildCloseButton(dismiss, i18n);
   head.append(langBar, closeBtn);
 
   // Provider bar
   let provBar: HTMLDivElement | undefined;
   if (context) {
-    provBar = buildProviderBar(context.providers, _state.providerId);
+    provBar = buildProviderBar(context.providers, _state.providerId, i18n);
   }
 
   // Body
-  const bodyEl = buildBody(data);
+  const bodyEl = buildBody(data, i18n);
 
   card.append(head);
   if (provBar) card.appendChild(provBar);

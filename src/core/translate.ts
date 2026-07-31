@@ -27,20 +27,28 @@ export interface TranslateOptions {
 
 export class TranslateError extends Error {}
 
+/** i18n shorthand (safe fallbacks for test contexts without chrome.i18n). */
+function t(name: string, substitutions?: string | string[]): string {
+  if (typeof chrome !== 'undefined' && chrome.i18n) {
+    return chrome.i18n.getMessage(name, substitutions) || name;
+  }
+  return name;
+}
+
 export async function translate(opts: TranslateOptions): Promise<TranslationResult> {
   const text = opts.text.trim();
-  if (!text) throw new TranslateError('没有可翻译的文本');
+  if (!text) throw new TranslateError(t('errorNoText'));
 
   const state = await loadState();
   const registry = opts.registry ?? getRegistry();
 
   const provider = registry.get(opts.providerId);
-  if (!provider) throw new TranslateError(`未找到服务商: ${opts.providerId}`);
+  if (!provider) throw new TranslateError(t('errorProviderNotFound', [opts.providerId]));
 
   const cfg = state.providers.find((p) => p.id === opts.providerId);
-  if (!cfg) throw new TranslateError('该服务商尚未配置，请先在设置中填写。');
+  if (!cfg) throw new TranslateError(t('errorProviderNotConfigured'));
   if (provider.meta.requiresApiKey && !cfg.apiKey) {
-    throw new TranslateError('缺少 API Key，请先在设置中填写。');
+    throw new TranslateError(t('errorMissingApiKey'));
   }
 
   const to =
@@ -51,7 +59,7 @@ export async function translate(opts: TranslateOptions): Promise<TranslationResu
   const endpoint = cfg.endpoint || provider.meta.defaultEndpoint;
   if (endpoint && opts.requestPermission !== false) {
     const ok = await ensureHostPermission(endpoint);
-    if (!ok) throw new TranslateError('未授权访问该服务商域名。');
+    if (!ok) throw new TranslateError(t('errorHostNotGranted'));
   }
 
   return provider.translate({ text, from, to, signal: opts.signal }, cfg);

@@ -16,6 +16,9 @@
   import type { ProviderMeta } from '@/providers/types';
   import type { StoredProviderConfig, SourceLang, ThemePref } from '@/shared/types';
 
+  const t = (name: string, substitutions?: string | string[]): string =>
+    chrome.i18n.getMessage(name, substitutions) || name;
+
   const registry = getRegistry();
   let providers = $state<ProviderMeta[]>(registry.list());
 
@@ -104,7 +107,7 @@
     detected = undefined;
     copied = false;
     if (!input.trim()) {
-      error = '请输入要翻译的文本。';
+      error = t('errorNoText');
       return;
     }
     await persistConfig();
@@ -142,12 +145,12 @@
 
 <main class="panel">
   <header class="panel__header">
-    <h1 class="panel__title">Silent Translator</h1>
+    <h1 class="panel__title">{t('appName')}</h1>
     <button
       class="iconbtn"
       onclick={toggleTheme}
-      aria-label={resolvedTheme === 'dark' ? '切换到浅色模式' : '切换到深色模式'}
-      title={resolvedTheme === 'dark' ? '浅色模式' : '深色模式'}
+      aria-label={resolvedTheme === 'dark' ? t('switchToLight') : t('switchToDark')}
+      title={resolvedTheme === 'dark' ? t('lightMode') : t('darkMode')}
     >
       {#if resolvedTheme === 'dark'}
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -167,8 +170,8 @@
 
   <div class="langbar">
     <label class="langbar__sel">
-      <span class="sr-only">源语言</span>
-      <select bind:value={sourceLang} onchange={onSourceChange} aria-label="源语言">
+      <span class="sr-only">{t('sourceLang')}</span>
+      <select bind:value={sourceLang} onchange={onSourceChange} aria-label={t('sourceLang')}>
         {#each SOURCE_LANGS as l (l.code)}
           <option value={l.code}>{l.label}</option>
         {/each}
@@ -180,8 +183,8 @@
       class:swap--spun={swapped}
       onclick={swap}
       disabled={!canSwap}
-      aria-label="互换源语言与目标语言"
-      title={canSwap ? '互换语言' : '自动识别时无法互换'}
+      aria-label={t('swapLang')}
+      title={canSwap ? t('swapLangShort') : t('swapDisabled')}
     >
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
         <path d="M7 4v13M7 4L4 7M7 4l3 3M17 20V7M17 20l3-3M17 20l-3-3"
@@ -190,8 +193,8 @@
     </button>
 
     <label class="langbar__sel">
-      <span class="sr-only">目标语言</span>
-      <select bind:value={targetLang} onchange={onTargetChange} aria-label="目标语言">
+      <span class="sr-only">{t('targetLang')}</span>
+      <select bind:value={targetLang} onchange={onTargetChange} aria-label={t('targetLang')}>
         {#each TARGET_LANGS as l (l.code)}
           <option value={l.code}>{l.label}</option>
         {/each}
@@ -203,16 +206,16 @@
     <textarea
       class="io"
       bind:value={input}
-      placeholder="输入或粘贴要翻译的文本…"
+      placeholder={t('inputPlaceholder')}
       rows="5"
-      aria-label="待翻译文本"
+      aria-label={t('inputPlaceholder')}
     ></textarea>
     <span class="io__count">{charCount}</span>
   </div>
 
   <label class="provider">
-    <span class="provider__label">服务商</span>
-    <select bind:value={providerId} onchange={onProviderChange} aria-label="翻译服务商">
+    <span class="provider__label">{t('provider')}</span>
+    <select bind:value={providerId} onchange={onProviderChange} aria-label={t('translateProvider')}>
       {#each providers as p (p.id)}
         <option value={p.id}>{p.displayName}</option>
       {/each}
@@ -220,7 +223,7 @@
   </label>
 
   <button class="cta" onclick={doTranslate} disabled={loading}>
-    {loading ? '翻译中…' : '翻译'}
+    {loading ? t('translating') : t('translate')}
   </button>
 
   {#if error}
@@ -234,18 +237,18 @@
   {:else if output}
     <section class="result" aria-live="polite">
       {#if detected}
-        <p class="result__meta">检测到源语言：{labelFor(detected)}</p>
+        <p class="result__meta">{t('detectedLang').replace('$lang$', labelFor(detected))}</p>
       {/if}
       <div class="result__text">{output}</div>
-      <button class="ghost" onclick={copyOut}>{copied ? '已复制' : '复制'}</button>
+      <button class="ghost" onclick={copyOut}>{copied ? t('copied') : t('copy')}</button>
     </section>
   {/if}
 
   <details class="config">
-    <summary>服务商配置</summary>
+    <summary>{t('providerConfig')}</summary>
     <p class="config__hint">
-      完整设置在设置页管理 ——
-      <button class="linkbtn" onclick={openOptions}>打开设置页</button>
+      {t('fullSettingsInOptions')}
+      <button class="linkbtn" onclick={openOptions}>{t('openOptions')}</button>
     </p>
     {#if meta}
       {#each meta.configSchema as f (f.key)}

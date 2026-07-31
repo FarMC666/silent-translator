@@ -20,6 +20,9 @@
     ThemePref,
   } from '@/shared/types';
 
+  const t = (name: string, substitutions?: string | string[]): string =>
+    chrome.i18n.getMessage(name, substitutions) || name;
+
   const registry = getRegistry();
 
   let providers = $state<ProviderMeta[]>([]);
@@ -95,13 +98,13 @@
   async function addCustom() {
     addError = '';
     if (!newName.trim() || !newEndpoint.trim()) {
-      addError = '请填写名称与 Endpoint。';
+      addError = t('errorNameAndEndpoint');
       return;
     }
     try {
       new URL(newEndpoint);
     } catch {
-      addError = 'Endpoint 不是合法的 URL。';
+      addError = t('errorInvalidUrl');
       return;
     }
     const spec: CustomProviderSpec = {
@@ -117,7 +120,7 @@
   }
 
   async function deleteCustom(id: string, name: string) {
-    if (!confirm(`确定删除自定义服务商「${name}」？此操作不可撤销。`)) return;
+    if (!confirm(t('confirmDeleteProvider', [name]))) return;
     await removeCustomProvider(id);
     await refresh();
   }
@@ -129,53 +132,53 @@
 
 <main class="options">
   <header class="options__header">
-    <h1>Silent Translator · 设置</h1>
+    <h1>{t('optionsTitle')}</h1>
   </header>
 
   <section class="card">
-    <h2>主题</h2>
-    <div class="seg" role="group" aria-label="界面主题">
+    <h2>{t('theme')}</h2>
+    <div class="seg" role="group" aria-label={t('uiTheme')}>
       <button class="seg__btn" class:seg__btn--on={theme === 'system'} onclick={() => setTheme('system')}>
-        跟随系统
+        {t('followSystem')}
       </button>
       <button class="seg__btn" class:seg__btn--on={theme === 'light'} onclick={() => setTheme('light')}>
-        浅色
+        {t('light')}
       </button>
       <button class="seg__btn" class:seg__btn--on={theme === 'dark'} onclick={() => setTheme('dark')}>
-        深色
+        {t('dark')}
       </button>
     </div>
   </section>
 
   <section class="card">
-    <h2>默认语言</h2>
+    <h2>{t('defaultLang')}</h2>
     <div class="row">
       <label class="field">
-        <span class="field__label">源语言</span>
+        <span class="field__label">{t('sourceLang')}</span>
         <select bind:value={sourceLang} onchange={onSourceChange}>
           {#each SOURCE_LANGS as l (l.code)}<option value={l.code}>{l.label}</option>{/each}
         </select>
       </label>
       <label class="field">
-        <span class="field__label">目标语言</span>
+        <span class="field__label">{t('targetLang')}</span>
         <select bind:value={targetLang} onchange={onTargetChange}>
           {#each TARGET_LANGS as l (l.code)}<option value={l.code}>{l.label}</option>{/each}
         </select>
       </label>
     </div>
-    <p class="field__helper">未手动设置时，目标语言默认取浏览器语言。</p>
+    <p class="field__helper">{t('targetLangHelper')}</p>
   </section>
 
   <section class="card">
-    <h2>服务商</h2>
-    <p class="muted">选择一个作为划词翻译的默认服务商，并填写各自的 API Key。</p>
+    <h2>{t('providers')}</h2>
+    <p class="muted">{t('providersDescription')}</p>
 
     {#each providers as p (p.id)}
       <details class="provider">
         <summary>
           <span class="provider__name">{p.displayName}</span>
-          <span class="provider__kind">{p.kind === 'ai' ? 'AI' : '传统'}</span>
-          {#if defaultProviderId === p.id}<span class="badge">默认</span>{/if}
+          <span class="provider__kind">{p.kind === 'ai' ? 'AI' : t('classicProvider')}</span>
+          {#if defaultProviderId === p.id}<span class="badge">{t('defaultBadge')}</span>{/if}
         </summary>
 
         <div class="provider__body">
@@ -223,9 +226,9 @@
                   <button
                     type="button"
                     class="pw__toggle"
-                    aria-label={reveal[p.id + f.key] ? '隐藏' : '显示'}
+                    aria-label={reveal[p.id + f.key] ? t('hide') : t('show')}
                     onclick={() => (reveal = { ...reveal, [p.id + f.key]: !reveal[p.id + f.key] })}
-                    >{reveal[p.id + f.key] ? '隐藏' : '显示'}</button
+                    >{reveal[p.id + f.key] ? t('hide') : t('show')}</button
                   >
                 </span>
               {:else}
@@ -246,18 +249,18 @@
 
           <div class="provider__actions">
             <button class="btn btn--primary" onclick={() => saveProvider(p.id)}>
-              {saved === p.id ? '已保存 ✓' : '保存'}
+              {saved === p.id ? t('saved') : t('save')}
             </button>
             <button
               class="btn"
               disabled={defaultProviderId === p.id}
               onclick={() => setDefault(p.id)}
             >
-              设为默认
+              {t('setDefault')}
             </button>
             {#if isCustom(p.id)}
               <button class="btn btn--danger" onclick={() => deleteCustom(p.id, p.displayName)}>
-                删除
+                {t('delete')}
               </button>
             {/if}
           </div>
@@ -267,34 +270,34 @@
   </section>
 
   <section class="card">
-    <h2>添加自定义服务商</h2>
-    <p class="muted">兼容 OpenAI Chat Completions 接口的任意端点（含自建代理）。</p>
+    <h2>{t('addCustomProvider')}</h2>
+    <p class="muted">{t('customProviderDesc')}</p>
     <div class="row">
       <label class="field">
-        <span class="field__label">名称 *</span>
+        <span class="field__label">{t('nameRequired')}</span>
         <input bind:value={newName} placeholder="My LLM" />
       </label>
       <label class="field">
-        <span class="field__label">默认模型</span>
+        <span class="field__label">{t('defaultModel')}</span>
         <input bind:value={newModel} placeholder="gpt-4o-mini" />
       </label>
     </div>
     <label class="field">
-      <span class="field__label">Endpoint *</span>
+      <span class="field__label">{t('endpointRequired')}</span>
       <input bind:value={newEndpoint} placeholder="https://host/v1/chat/completions" />
     </label>
     {#if addError}<p class="error" role="alert">{addError}</p>{/if}
-    <button class="btn btn--primary" onclick={addCustom}>添加</button>
+    <button class="btn btn--primary" onclick={addCustom}>{t('add')}</button>
   </section>
 
   <section class="card">
-    <h2>已授权的服务商域名</h2>
+    <h2>{t('grantedHosts')}</h2>
     {#if grantedHosts.length}
       <ul class="hosts">
         {#each grantedHosts as h (h)}<li>{h}</li>{/each}
       </ul>
     {:else}
-      <p class="muted">尚未授权任何域名。首次翻译时会请求对应服务商域名的访问权限。</p>
+      <p class="muted">{t('noGrantedHosts')}</p>
     {/if}
   </section>
 </main>

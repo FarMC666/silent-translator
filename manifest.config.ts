@@ -13,9 +13,10 @@ import pkg from './package.json';
  */
 export default defineManifest({
   manifest_version: 3,
-  name: 'Silent Translator',
+  name: '__MSG_appName__',
   version: pkg.version,
-  description: pkg.description,
+  description: '__MSG_appDescription__',
+  default_locale: 'en',
 
   icons: {
     16: 'public/icons/icon-16.png',

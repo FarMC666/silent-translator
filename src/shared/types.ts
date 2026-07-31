@@ -77,6 +77,16 @@ export interface ProviderOption {
   displayName: string;
 }
 
+/** Pre-resolved i18n strings passed to the content-script toast. */
+export interface ToastI18n {
+  sourceLang: string;
+  targetLang: string;
+  provider: string;
+  close: string;
+  translateFailed: string;
+  detectedLang: string; // template with $lang$ placeholder
+}
+
 /**
  * Context assembled by the background worker so the toast can render language
  * and provider selectors and issue re-translate requests without importing
@@ -88,6 +98,7 @@ export interface ToastContext {
   targetLang: LangCode;
   providers: ProviderOption[];
   currentProviderId: string;
+  i18n: ToastI18n;
 }
 
 export type RuntimeMessage =
