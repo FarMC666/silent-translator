@@ -1,6 +1,6 @@
 {
   "name": "silent-translator",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Privacy-first MV3 AI translation extension with switchable translation providers.",
   "type": "module",
   "private": true,
