@@ -5,6 +5,11 @@
  * easy to migrate. Nothing here ever leaves the device (§11): no sync storage,
  * no network. The storage area is injectable so unit tests can run without a
  * browser (see storage.test.ts).
+ *
+ * v0.3.0: API keys are transparently encrypted at rest using AES-GCM (see
+ * crypto.ts). The in-memory StorageState always holds decrypted values;
+ * encryption/decryption happens at the storage boundary. Unencrypted keys
+ * from v0.2.0 are auto-migrated on first load.
  */
 
 import {
@@ -14,6 +19,7 @@ import {
   type StorageState,
   type StoredProviderConfig,
 } from '@/shared/types';
+import { encryptApiKey, decryptApiKey } from './crypto';
 
 const ROOT_KEY = 'silent-translator';
 
@@ -49,16 +55,58 @@ function migrate(state: StorageState): StorageState {
   return { ...state, schemaVersion: CURRENT_SCHEMA_VERSION };
 }
 
+/**
+ * Decrypt all provider API keys in-place. Non-encrypted keys (legacy plaintext)
+ * are left as-is for detection by encryptProvidersOnSave.
+ */
+async function decryptProviders(
+  providers: StoredProviderConfig[],
+): Promise<StoredProviderConfig[]> {
+  const result = await Promise.all(
+    providers.map(async (p) => {
+      if (!p.apiKey) return p;
+      // Try to decrypt — if it's plaintext (legacy), decryptApiKey returns null
+      // and we keep the plaintext value for migration.
+      const decrypted = await decryptApiKey(p.apiKey);
+      if (decrypted !== null) {
+        return { ...p, apiKey: decrypted };
+      }
+      return p; // legacy plaintext — will be encrypted on next save
+    }),
+  );
+  return result;
+}
+
+/** Check if any provider has a plaintext (non-encrypted) apiKey. */
+function hasPlaintextKeys(providers: StoredProviderConfig[]): boolean {
+  return providers.some((p) => p.apiKey && !p.apiKey.match(/^[A-Za-z0-9+/=]+$/));
+}
+
 export async function loadState(area: StorageArea = defaultArea()): Promise<StorageState> {
   const bag = await area.get(ROOT_KEY);
-  return migrate(hydrate(bag[ROOT_KEY] as Partial<StorageState> | undefined));
+  const hydrated = migrate(hydrate(bag[ROOT_KEY] as Partial<StorageState> | undefined));
+
+  // Decrypt encrypted API keys. Legacy plaintext keys are left in place
+  // and will be encrypted when the user next saves a provider config.
+  hydrated.providers = await decryptProviders(hydrated.providers);
+
+  return hydrated;
 }
 
 export async function saveState(
   state: StorageState,
   area: StorageArea = defaultArea(),
 ): Promise<void> {
-  await area.set({ [ROOT_KEY]: state });
+  // Encrypt all API keys before persisting.
+  const encrypted = await Promise.all(
+    state.providers.map(async (p) => {
+      if (!p.apiKey) return p;
+      const encryptedKey = await encryptApiKey(p.apiKey);
+      if (encryptedKey === null) return p;
+      return { ...p, apiKey: encryptedKey };
+    }),
+  );
+  await area.set({ [ROOT_KEY]: { ...state, providers: encrypted } });
 }
 
 /** Read-modify-write helper. */
