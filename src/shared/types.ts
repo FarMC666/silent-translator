@@ -94,4 +94,5 @@ export type RuntimeMessage =
   | { type: 'TRANSLATE_SELECTION'; text: string }
   | { type: 'SHOW_TOAST'; toast: ToastData; context?: ToastContext }
   | { type: 'RECONFIGURE_AND_TRANSLATE'; text: string; providerId: string; from: SourceLang; to: LangCode }
+  | { type: 'START_FULL_PAGE_TRANSLATION' }
   | { type: 'PING' };
