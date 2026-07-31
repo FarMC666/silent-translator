@@ -17,7 +17,7 @@ const CHUNK_SIZE = 500;
 const MAX_CONCURRENT = 3;
 const MIN_TEXT_LENGTH = 2;
 
-type TranslateFn = (text: string) => Promise<string>;
+type TranslateFn = (text: string, context?: string) => Promise<string>;
 
 interface TextNodeInfo {
   node: Text;
@@ -27,8 +27,78 @@ interface TextNodeInfo {
 /** Track injected spans per text node for cleanup. */
 const injectedMap = new WeakMap<Text, HTMLElement>();
 
+// ---- Language-script heuristic ----
+
+/** Count CJK characters (Chinese / Japanese kanji) in text. */
+function countCJK(text: string): number {
+  let n = 0;
+  for (const ch of text) {
+    const c = ch.codePointAt(0)!;
+    if ((c >= 0x4e00 && c <= 0x9fff) || (c >= 0x3400 && c <= 0x4dbf)) n++;
+  }
+  return n;
+}
+
+/** Count Japanese-specific kana characters. */
+function countKana(text: string): number {
+  let n = 0;
+  for (const ch of text) {
+    const c = ch.codePointAt(0)!;
+    if ((c >= 0x3040 && c <= 0x309f) || (c >= 0x30a0 && c <= 0x30ff)) n++;
+  }
+  return n;
+}
+
+/** Count Korean hangul characters. */
+function countHangul(text: string): number {
+  let n = 0;
+  for (const ch of text) {
+    const c = ch.codePointAt(0)!;
+    if (c >= 0xac00 && c <= 0xd7af) n++;
+  }
+  return n;
+}
+
+/**
+ * Heuristic: is the text already primarily in the target language's script?
+ * Used to skip text nodes that don't need translation.
+ */
+function isAlreadyInTargetLang(text: string, targetLang: string): boolean {
+  const len = text.length;
+  if (len === 0) return true;
+
+  const target = targetLang.toLowerCase();
+
+  // CJK target languages — skip text that's mostly ASCII/Latin
+  if (target === 'zh-cn' || target === 'zh-tw' || target === 'ja') {
+    const cjk = countCJK(text);
+    const kana = countKana(text);
+    // Allow short Latin fragments (numbers, URLs) but skip if no CJK/Kana at all
+    if (cjk === 0 && kana === 0) return true;
+    // For Japanese, require at least some kana or substantial CJK
+    if (target === 'ja' && kana === 0 && cjk < len * 0.1) return true;
+    return false;
+  }
+
+  // Korean target — skip text without Hangul
+  if (target === 'ko') {
+    const hangul = countHangul(text);
+    if (hangul === 0) return true;
+    return false;
+  }
+
+  // Latin/other target languages — skip text with CJK/Kana/Hangul majority
+  const cjk = countCJK(text);
+  const kana = countKana(text);
+  const hangul = countHangul(text);
+  const nonLatin = cjk + kana + hangul;
+  if (nonLatin > len * 0.3) return true;
+
+  return false;
+}
+
 /** Collect translatable text nodes from the document body. */
-function collectTextNodes(): TextNodeInfo[] {
+function collectTextNodes(targetLang: string): TextNodeInfo[] {
   const walker = document.createTreeWalker(
     document.body,
     NodeFilter.SHOW_TEXT,
@@ -36,6 +106,8 @@ function collectTextNodes(): TextNodeInfo[] {
       acceptNode(node: Text) {
         const text = node.textContent?.trim() ?? '';
         if (text.length < MIN_TEXT_LENGTH) return NodeFilter.FILTER_REJECT;
+        // Skip text already in the target language.
+        if (isAlreadyInTargetLang(text, targetLang)) return NodeFilter.FILTER_REJECT;
         let parent: Node | null = node.parentElement;
         while (parent) {
           if (parent.nodeType === Node.ELEMENT_NODE &&
@@ -121,7 +193,7 @@ export async function translatePage(
   targetLang: string,
   onProgress: (done: number, total: number) => void,
 ): Promise<void> {
-  const nodes = collectTextNodes();
+  const nodes = collectTextNodes(targetLang);
   let done = 0;
   const total = nodes.length;
   if (total === 0) {

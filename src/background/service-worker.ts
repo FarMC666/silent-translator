@@ -9,7 +9,7 @@
  * request moved earlier in the call chain for selection translation.
  */
 
-import type { RuntimeMessage, ToastData, ToastContext, ToastI18n, StorageState } from '@/shared/types';
+import type { RuntimeMessage, ToastData, ToastContext, ToastI18n, ToolbarI18n, StorageState } from '@/shared/types';
 import { loadState } from '@/core/storage';
 import { resolveTargetLang } from '@/core/language';
 import { translate, TranslateError } from '@/core/translate';
@@ -74,8 +74,17 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, _sender, sendResp
         const state = await loadState();
         const to = message.to ?? resolveTargetLang(state.settings, navigator.language || 'en');
         const from = message.from ?? state.settings.sourceLang;
+
+        // For AI providers, inject surrounding context into the text if available.
+        const provider = getRegistry().get(message.providerId);
+        const isAi = provider?.meta.kind === 'ai';
+        const contextText = message.context?.trim();
+        const textToTranslate = isAi && contextText
+          ? `Context (surrounding text for reference only — translate the main text below):\n"${contextText}"\n\nMain text to translate:\n${message.text}`
+          : message.text;
+
         const result = await translate({
-          text: message.text,
+          text: textToTranslate,
           providerId: message.providerId,
           to,
           from,
@@ -86,7 +95,26 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, _sender, sendResp
         sendResponse({ error: msg });
       }
     })();
-    return true; // async response
+    return true;
+  }
+  if (message.type === 'TEST_TRANSLATE') {
+    void (async () => {
+      try {
+        await syncCustomProviders();
+        const result = await translate({
+          text: message.text,
+          providerId: message.providerId,
+          to: message.to,
+          from: message.from,
+          requestPermission: true,
+        });
+        sendResponse({ text: result.text });
+      } catch (e) {
+        const msg = e instanceof TranslateError || e instanceof Error ? e.message : t('errorTranslateFailed');
+        sendResponse({ error: msg });
+      }
+    })();
+    return true;
   }
   return false;
 });
@@ -111,6 +139,7 @@ function buildToastI18n(): ToastI18n {
     close: t('toastClose'),
     translateFailed: t('toastTranslateFailed'),
     detectedLang: t('toastDetectedLang'),
+    autoDetect: t('autoDetect'),
   };
 }
 
@@ -204,6 +233,21 @@ async function routeReconfigureTranslate(
   await doTranslateAndToast(tabId, { text: msg.text, providerId: msg.providerId, to: msg.to, from: msg.from }, ctx);
 }
 
+// ---- Toolbar i18n builder ----
+
+function buildToolbarI18n(): ToolbarI18n {
+  return {
+    translateBtn: t('toolbarTranslate'),
+    showOriginal: t('toolbarShowOriginal'),
+    showTranslation: t('toolbarShowTranslation'),
+    translating: t('toolbarTranslating'),
+    done: t('toolbarDone'),
+    error: t('toolbarError'),
+    autoDetect: t('autoDetect'),
+    close: t('toolbarClose'),
+  };
+}
+
 // ---- Routing: full-page translate (right-click menu) ----
 
 async function routeTranslateFullPage(tabId: number): Promise<void> {
@@ -217,6 +261,7 @@ async function routeTranslateFullPage(tabId: number): Promise<void> {
     targetLang,
     providers: getRegistry().list().map((p) => ({ id: p.id, displayName: p.displayName })),
     currentProviderId: state.settings.defaultProviderId ?? '',
+    toolbarI18n: buildToolbarI18n(),
   } satisfies RuntimeMessage).catch(() => {
     /* tab may not have content script */
   });

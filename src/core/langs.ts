@@ -23,10 +23,13 @@ export const TARGET_LANGS: LangOption[] = [
   { code: 'pt', label: 'Português' },
 ];
 
+/** i18n key for the "auto-detect" language option label. */
+export const AUTO_DETECT_KEY = 'autoDetect';
+
 export function labelFor(code: string): string {
-  if (code === 'auto') return '自动识别';
+  if (code === 'auto') return AUTO_DETECT_KEY; // resolved via i18n at render time
   return TARGET_LANGS.find((l) => l.code === code)?.label ?? code;
 }
 
 /** Source options include auto-detect as the first entry (§5.3). */
-export const SOURCE_LANGS: LangOption[] = [{ code: 'auto', label: '自动识别' }, ...TARGET_LANGS];
+export const SOURCE_LANGS: LangOption[] = [{ code: 'auto', label: AUTO_DETECT_KEY }, ...TARGET_LANGS];

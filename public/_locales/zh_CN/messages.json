@@ -20,6 +20,8 @@
   "toastTranslateFailed": { "message": "翻译失败" },
   "toastDetectedLang": { "message": "检测到源语言：$1" },
 
+  "autoDetect": { "message": "自动识别" },
+
   "switchToLight": { "message": "切换到浅色模式" },
   "switchToDark": { "message": "切换到深色模式" },
   "lightMode": { "message": "浅色模式" },
@@ -71,5 +73,21 @@
   "grantedHosts": { "message": "已授权的服务商域名" },
   "noGrantedHosts": { "message": "尚未授权任何域名。首次翻译时会请求对应服务商域名的访问权限。" },
   "hide": { "message": "隐藏" },
-  "show": { "message": "显示" }
+  "show": { "message": "显示" },
+
+  "helperDefaultModel": { "message": "留空则使用默认模型。" },
+  "helperEndpoint": { "message": "可覆盖为自建/代理端点；留空使用官方地址。" },
+  "helperSystemPrompt": { "message": "留空使用内置翻译提示词。{{targetLang}} / {{sourceLang}} 会被替换。" },
+  "helperDeepLEndpoint": { "message": "免费版与专业版使用不同的域名。" },
+  "helperGoogleEndpoint": { "message": "默认使用官方 v2 端点，可覆盖为自建代理。" },
+
+  "toolbarTranslate": { "message": "翻译" },
+  "toolbarShowOriginal": { "message": "显示原文" },
+  "toolbarShowTranslation": { "message": "显示译文" },
+  "toolbarTranslating": { "message": "翻译中…" },
+  "toolbarDone": { "message": "完成（$1$ 段）" },
+  "toolbarError": { "message": "错误" },
+  "toolbarClose": { "message": "关闭" },
+
+  "testBeforeSave": { "message": "测试并保存" }
 }

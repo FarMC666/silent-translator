@@ -7,24 +7,27 @@
 
 import { showToolbar, destroyToolbar, setStatus } from './toolbar';
 import { translatePage, removeTranslations, invalidateCache } from './translator';
-import type { SourceLang, LangCode } from '@/shared/types';
+import type { SourceLang, LangCode, ToolbarI18n } from '@/shared/types';
 
 interface StartPayload {
   sourceLang: SourceLang;
   targetLang: LangCode;
   providers: Array<{ id: string; displayName: string }>;
   currentProviderId: string;
+  toolbarI18n: ToolbarI18n;
 }
 
 let _currentProviderId = '';
 let _currentTargetLang: LangCode = 'en';
 let _currentSourceLang: SourceLang = 'auto';
 let _aborted = false;
+let _i18n: ToolbarI18n | undefined;
+let _contextText = ''; // surrounding paragraph for AI context
 
 /**
  * Translate a single text chunk via the background service worker.
  */
-async function translateChunk(text: string): Promise<string> {
+async function translateChunk(text: string, context?: string): Promise<string> {
   return new Promise((resolve, reject) => {
     chrome.runtime.sendMessage({
       type: 'TRANSLATE_CHUNK',
@@ -32,6 +35,7 @@ async function translateChunk(text: string): Promise<string> {
       providerId: _currentProviderId,
       from: _currentSourceLang,
       to: _currentTargetLang,
+      context: context || _contextText,
     }, (response) => {
       if (chrome.runtime.lastError) {
         reject(new Error(chrome.runtime.lastError.message));
@@ -46,6 +50,15 @@ async function translateChunk(text: string): Promise<string> {
   });
 }
 
+function statusText(key: keyof ToolbarI18n, ...args: string[]): string {
+  const tmpl = _i18n?.[key] ?? key;
+  let result = tmpl;
+  for (let i = 0; i < args.length; i++) {
+    result = result.replace(`$${i + 1}$`, args[i]);
+  }
+  return result;
+}
+
 function onTranslate(from: SourceLang, to: LangCode, providerId: string): void {
   _currentSourceLang = from;
   _currentTargetLang = to;
@@ -58,22 +71,22 @@ function onTranslate(from: SourceLang, to: LangCode, providerId: string): void {
   // Remove old translations first.
   removeTranslations();
 
-  setStatus('Translating…');
+  setStatus(statusText('translating'));
   translatePage(
-    translateChunk,
+    (text, context) => translateChunk(text, context),
     providerId,
     to,
     (done, total) => {
       if (_aborted) return;
       if (done >= total) {
-        setStatus(`Done (${total} segments)`, 'done');
+        setStatus(statusText('done', String(total)), 'done');
       } else {
         setStatus(`${done}/${total}…`);
       }
     },
   ).catch((err) => {
     if (!_aborted) {
-      setStatus(`Error: ${err.message}`, 'err');
+      setStatus(statusText('error') + `: ${err.message}`, 'err');
     }
   });
 }
@@ -96,6 +109,7 @@ export async function startFullPageTranslation(payload: StartPayload): Promise<v
   _currentSourceLang = payload.sourceLang;
   _currentTargetLang = payload.targetLang;
   _currentProviderId = payload.currentProviderId;
+  _i18n = payload.toolbarI18n;
   _aborted = false;
 
   showToolbar(
@@ -103,6 +117,7 @@ export async function startFullPageTranslation(payload: StartPayload): Promise<v
     payload.targetLang,
     payload.providers,
     payload.currentProviderId,
+    payload.toolbarI18n,
     { onTranslate, onToggleView, onClose },
   );
 

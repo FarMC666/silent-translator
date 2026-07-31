@@ -20,6 +20,8 @@
   "toastTranslateFailed": { "message": "翻訳に失敗しました" },
   "toastDetectedLang": { "message": "検出されたソース言語：$1" },
 
+  "autoDetect": { "message": "自動検出" },
+
   "switchToLight": { "message": "ライトモードに切り替え" },
   "switchToDark": { "message": "ダークモードに切り替え" },
   "lightMode": { "message": "ライトモード" },
@@ -71,5 +73,21 @@
   "grantedHosts": { "message": "承認済みプロバイダードメイン" },
   "noGrantedHosts": { "message": "まだドメインが承認されていません。初回翻訳時に対応するプロバイダーのドメインへのアクセス許可を求められます。" },
   "hide": { "message": "非表示" },
-  "show": { "message": "表示" }
+  "show": { "message": "表示" },
+
+  "helperDefaultModel": { "message": "空欄の場合はデフォルトモデルを使用します。" },
+  "helperEndpoint": { "message": "カスタム/プロキシエンドポイントで上書き可能；空欄の場合は公式アドレスを使用。" },
+  "helperSystemPrompt": { "message": "空欄の場合は内蔵の翻訳プロンプトを使用。{{targetLang}} / {{sourceLang}} は置換されます。" },
+  "helperDeepLEndpoint": { "message": "無料版とプロ版では異なるドメインを使用します。" },
+  "helperGoogleEndpoint": { "message": "デフォルトで公式 v2 エンドポイントを使用；プロキシで上書き可能。" },
+
+  "toolbarTranslate": { "message": "翻訳" },
+  "toolbarShowOriginal": { "message": "原文を表示" },
+  "toolbarShowTranslation": { "message": "訳文を表示" },
+  "toolbarTranslating": { "message": "翻訳中…" },
+  "toolbarDone": { "message": "完了（$1$ セグメント）" },
+  "toolbarError": { "message": "エラー" },
+  "toolbarClose": { "message": "閉じる" },
+
+  "testBeforeSave": { "message": "テストして保存" }
 }

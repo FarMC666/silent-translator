@@ -2,11 +2,9 @@
   "appName": { "message": "Silent Translator" },
   "appDescription": { "message": "Privacy-first MV3 AI translation extension with switchable translation providers." },
 
-  "_context_menu": { "message": "--- Context menu ---" },
   "translateSelection": { "message": "Translate with Silent Translator" },
   "translatePage": { "message": "Translate this page with Silent Translator" },
 
-  "_errors": { "message": "--- Errors ---" },
   "errorNoProvider": { "message": "Please select and configure a translation provider in the side panel first." },
   "errorTranslateFailed": { "message": "Translation failed. Please try again." },
   "errorNoText": { "message": "No text to translate." },
@@ -15,7 +13,6 @@
   "errorMissingApiKey": { "message": "API Key is missing. Please fill in the settings first." },
   "errorHostNotGranted": { "message": "Access to this provider's domain has not been authorized." },
 
-  "_toast": { "message": "--- Toast (content script) ---" },
   "toastSourceLang": { "message": "Source language" },
   "toastTargetLang": { "message": "Target language" },
   "toastProvider": { "message": "Translation provider" },
@@ -23,7 +20,8 @@
   "toastTranslateFailed": { "message": "Translation failed" },
   "toastDetectedLang": { "message": "Detected source language: $1" },
 
-  "_sidepanel": { "message": "--- Side panel ---" },
+  "autoDetect": { "message": "Auto-detect" },
+
   "switchToLight": { "message": "Switch to light mode" },
   "switchToDark": { "message": "Switch to dark mode" },
   "lightMode": { "message": "Light mode" },
@@ -46,7 +44,6 @@
   "openOptions": { "message": "Open settings" },
   "translateCurrentPage": { "message": "Translate this page" },
 
-  "_options": { "message": "--- Options page ---" },
   "optionsTitle": { "message": "Silent Translator · Settings" },
   "theme": { "message": "Theme" },
   "uiTheme": { "message": "Interface theme" },
@@ -76,5 +73,21 @@
   "grantedHosts": { "message": "Authorized provider domains" },
   "noGrantedHosts": { "message": "No domains have been authorized yet. The first time you translate, you will be prompted to grant access to the corresponding provider's domain." },
   "hide": { "message": "Hide" },
-  "show": { "message": "Show" }
+  "show": { "message": "Show" },
+
+  "helperDefaultModel": { "message": "Leave empty to use the default model." },
+  "helperEndpoint": { "message": "Override with a custom/proxy endpoint; leave empty for the official address." },
+  "helperSystemPrompt": { "message": "Leave empty to use the built-in translation prompt. {{targetLang}} / {{sourceLang}} will be replaced." },
+  "helperDeepLEndpoint": { "message": "Free and Pro tiers use different domains." },
+  "helperGoogleEndpoint": { "message": "Uses the official v2 endpoint by default; can be overridden with a proxy." },
+
+  "toolbarTranslate": { "message": "Translate" },
+  "toolbarShowOriginal": { "message": "Show original" },
+  "toolbarShowTranslation": { "message": "Show translation" },
+  "toolbarTranslating": { "message": "Translating…" },
+  "toolbarDone": { "message": "Done ($1$ segments)" },
+  "toolbarError": { "message": "Error" },
+  "toolbarClose": { "message": "Close" },
+
+  "testBeforeSave": { "message": "Test & Save" }
 }

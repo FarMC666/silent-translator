@@ -85,6 +85,7 @@ export interface ToastI18n {
   close: string;
   translateFailed: string;
   detectedLang: string; // template with $1 placeholder
+  autoDetect: string;
 }
 
 /**
@@ -101,11 +102,24 @@ export interface ToastContext {
   i18n: ToastI18n;
 }
 
+/** i18n strings for the full-page translation toolbar (content-script context). */
+export interface ToolbarI18n {
+  translateBtn: string;
+  showOriginal: string;
+  showTranslation: string;
+  translating: string;
+  done: string;
+  error: string;
+  autoDetect: string;
+  close: string;
+}
+
 export type RuntimeMessage =
   | { type: 'TRANSLATE_SELECTION'; text: string }
   | { type: 'SHOW_TOAST'; toast: ToastData; context?: ToastContext }
   | { type: 'RECONFIGURE_AND_TRANSLATE'; text: string; providerId: string; from: SourceLang; to: LangCode }
   | { type: 'START_FULL_PAGE_TRANSLATION' }
-  | { type: 'FULL_PAGE_TRANSLATION_READY'; sourceLang: SourceLang; targetLang: LangCode; providers: ProviderOption[]; currentProviderId: string }
-  | { type: 'TRANSLATE_CHUNK'; text: string; providerId: string; from: SourceLang; to: LangCode }
+  | { type: 'FULL_PAGE_TRANSLATION_READY'; sourceLang: SourceLang; targetLang: LangCode; providers: ProviderOption[]; currentProviderId: string; toolbarI18n: ToolbarI18n }
+  | { type: 'TRANSLATE_CHUNK'; text: string; providerId: string; from: SourceLang; to: LangCode; context?: string }
+  | { type: 'TEST_TRANSLATE'; providerId: string; text: string; from: SourceLang; to: LangCode }
   | { type: 'PING' };

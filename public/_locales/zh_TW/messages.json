@@ -20,6 +20,8 @@
   "toastTranslateFailed": { "message": "翻譯失敗" },
   "toastDetectedLang": { "message": "偵測到來源語言：$1" },
 
+  "autoDetect": { "message": "自動辨識" },
+
   "switchToLight": { "message": "切換至淺色模式" },
   "switchToDark": { "message": "切換至深色模式" },
   "lightMode": { "message": "淺色模式" },
@@ -71,5 +73,21 @@
   "grantedHosts": { "message": "已授權的服務商網域" },
   "noGrantedHosts": { "message": "尚未授權任何網域。首次翻譯時會請求對應服務商網域的存取權限。" },
   "hide": { "message": "隱藏" },
-  "show": { "message": "顯示" }
+  "show": { "message": "顯示" },
+
+  "helperDefaultModel": { "message": "留空則使用預設模型。" },
+  "helperEndpoint": { "message": "可覆蓋為自建/代理端點；留空使用官方地址。" },
+  "helperSystemPrompt": { "message": "留空使用內建翻譯提示詞。{{targetLang}} / {{sourceLang}} 會被替換。" },
+  "helperDeepLEndpoint": { "message": "免費版與專業版使用不同的網域。" },
+  "helperGoogleEndpoint": { "message": "預設使用官方 v2 端點，可覆蓋為自建代理。" },
+
+  "toolbarTranslate": { "message": "翻譯" },
+  "toolbarShowOriginal": { "message": "顯示原文" },
+  "toolbarShowTranslation": { "message": "顯示譯文" },
+  "toolbarTranslating": { "message": "翻譯中…" },
+  "toolbarDone": { "message": "完成（$1$ 段）" },
+  "toolbarError": { "message": "錯誤" },
+  "toolbarClose": { "message": "關閉" },
+
+  "testBeforeSave": { "message": "測試並儲存" }
 }

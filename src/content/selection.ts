@@ -63,5 +63,6 @@ async function startFullPage(
     targetLang: message.targetLang,
     providers: message.providers,
     currentProviderId: message.currentProviderId,
+    toolbarI18n: message.toolbarI18n,
   });
 }

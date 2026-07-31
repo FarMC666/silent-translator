@@ -7,7 +7,7 @@
  */
 
 import { SOURCE_LANGS, TARGET_LANGS } from '@/core/langs';
-import type { SourceLang, LangCode, ProviderOption } from '@/shared/types';
+import type { SourceLang, LangCode, ProviderOption, ToolbarI18n } from '@/shared/types';
 
 export interface ToolbarCallbacks {
   onTranslate: (from: SourceLang, to: LangCode, providerId: string) => void;
@@ -126,6 +126,7 @@ export function showToolbar(
   targetLang: LangCode,
   providers: ProviderOption[],
   currentProviderId: string,
+  i18n: ToolbarI18n,
   callbacks: ToolbarCallbacks,
 ): void {
   destroyToolbar();
@@ -143,10 +144,11 @@ export function showToolbar(
 
   // Source select
   const srcSel = document.createElement('select');
+  srcSel.setAttribute('aria-label', i18n.close || 'Source language');
   for (const l of SOURCE_LANGS) {
     const opt = document.createElement('option');
     opt.value = l.code;
-    opt.textContent = l.label;
+    opt.textContent = l.code === 'auto' ? i18n.autoDetect : l.label;
     if (l.code === sourceLang) opt.selected = true;
     srcSel.appendChild(opt);
   }
@@ -178,7 +180,7 @@ export function showToolbar(
   // Translate button
   const translateBtn = document.createElement('button');
   translateBtn.className = 'btn btn-primary';
-  translateBtn.textContent = 'Translate';
+  translateBtn.textContent = i18n.translateBtn;
   translateBtn.addEventListener('click', () => {
     callbacks.onTranslate(
       srcSel.value as SourceLang,
@@ -190,10 +192,10 @@ export function showToolbar(
   // Toggle button
   const toggleBtn = document.createElement('button');
   toggleBtn.className = 'btn btn-ghost';
-  toggleBtn.textContent = 'Show original';
+  toggleBtn.textContent = i18n.showOriginal;
   toggleBtn.addEventListener('click', () => {
     _showingOriginal = !_showingOriginal;
-    toggleBtn.textContent = _showingOriginal ? 'Show translation' : 'Show original';
+    toggleBtn.textContent = _showingOriginal ? i18n.showTranslation : i18n.showOriginal;
     callbacks.onToggleView(_showingOriginal);
   });
 
@@ -204,6 +206,7 @@ export function showToolbar(
   // Close button
   const closeBtn = document.createElement('button');
   closeBtn.className = 'btn btn-ghost';
+  closeBtn.setAttribute('aria-label', i18n.close);
   closeBtn.textContent = '✕';
   closeBtn.addEventListener('click', () => {
     callbacks.onClose();

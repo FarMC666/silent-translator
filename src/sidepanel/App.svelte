@@ -12,7 +12,7 @@
   import { resolveTargetLang, markTargetLangUserSet } from '@/core/language';
   import { translate, TranslateError } from '@/core/translate';
   import { applyTheme, watchSystemTheme, type ResolvedTheme } from '@/core/theme';
-  import { TARGET_LANGS, SOURCE_LANGS, labelFor } from '@/core/langs';
+  import { TARGET_LANGS, SOURCE_LANGS, labelFor, AUTO_DETECT_KEY } from '@/core/langs';
   import type { ProviderMeta } from '@/providers/types';
   import type { StoredProviderConfig, SourceLang, ThemePref } from '@/shared/types';
 
@@ -157,6 +157,16 @@
       targetLang: targetLangVal,
       providers: providers.map((p) => ({ id: p.id, displayName: p.displayName })),
       currentProviderId: state.settings.defaultProviderId ?? providerId,
+      toolbarI18n: {
+        translateBtn: t('toolbarTranslate'),
+        showOriginal: t('toolbarShowOriginal'),
+        showTranslation: t('toolbarShowTranslation'),
+        translating: t('toolbarTranslating'),
+        done: t('toolbarDone'),
+        error: t('toolbarError'),
+        autoDetect: t('autoDetect'),
+        close: t('toolbarClose'),
+      },
     }).catch(() => {
       /* tab may not support full-page translation */
     });
@@ -193,7 +203,7 @@
       <span class="sr-only">{t('sourceLang')}</span>
       <select bind:value={sourceLang} onchange={onSourceChange} aria-label={t('sourceLang')}>
         {#each SOURCE_LANGS as l (l.code)}
-          <option value={l.code}>{l.label}</option>
+          <option value={l.code}>{l.code === 'auto' ? t(AUTO_DETECT_KEY) : l.label}</option>
         {/each}
       </select>
     </label>
@@ -261,7 +271,7 @@
   {:else if output}
     <section class="result" aria-live="polite">
       {#if detected}
-        <p class="result__meta">{t('detectedLang').replace('$1', labelFor(detected))}</p>
+        <p class="result__meta">{t('detectedLang').replace('$1', detected === 'auto' ? t(AUTO_DETECT_KEY) : labelFor(detected))}</p>
       {/if}
       <div class="result__text">{output}</div>
       <button class="ghost" onclick={copyOut}>{copied ? t('copied') : t('copy')}</button>
@@ -299,7 +309,7 @@
                 onblur={persistConfig}
               />
             {/if}
-            {#if f.helper}<span class="field__helper">{f.helper}</span>{/if}
+            {#if f.helper}<span class="field__helper">{t(f.helper)}</span>{/if}
           </label>
         {/if}
       {/each}

@@ -21,7 +21,7 @@ const GOOGLE_V2 = 'https://translation.googleapis.com/language/translate/v2';
 
 export const GOOGLE_META: ProviderMeta = {
   id: 'google',
-  displayName: 'Google 翻译',
+  displayName: 'Google Translate',
   kind: 'classic',
   builtin: true,
   defaultEndpoint: GOOGLE_V2,
@@ -34,7 +34,7 @@ export const GOOGLE_META: ProviderMeta = {
       label: 'Endpoint',
       type: 'url',
       placeholder: GOOGLE_V2,
-      helper: '默认使用官方 v2 端点，可覆盖为自建代理。',
+      helper: 'helperGoogleEndpoint',
     },
   ],
 };

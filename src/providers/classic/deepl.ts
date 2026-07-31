@@ -40,7 +40,7 @@ export const DEEPL_META: ProviderMeta = {
         { value: DEEPL_FREE, label: 'Free (api-free.deepl.com)' },
         { value: DEEPL_PRO, label: 'Pro (api.deepl.com)' },
       ],
-      helper: '免费版与专业版使用不同的域名。',
+      helper: 'helperDeepLEndpoint',
     },
   ],
 };

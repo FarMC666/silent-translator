@@ -82,7 +82,7 @@ function buildSourceSelect(currentLang: SourceLang, i18n: ToastI18n): HTMLSelect
   for (const l of SOURCE_LANGS) {
     const opt = document.createElement('option');
     opt.value = l.code;
-    opt.textContent = l.label;
+    opt.textContent = l.code === 'auto' ? i18n.autoDetect : l.label;
     if (l.code === currentLang) opt.selected = true;
     sel.appendChild(opt);
   }
@@ -231,7 +231,8 @@ export function showToast(data: ToastData, anchor: DOMRect | null, context?: Toa
     provider: 'Translation provider',
     close: 'Close',
     translateFailed: 'Translation failed',
-    detectedLang: 'Detected source language: $lang$',
+    detectedLang: 'Detected source language: $1',
+    autoDetect: 'Auto-detect',
   };
 
   // ---- Build DOM ----

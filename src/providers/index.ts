@@ -30,7 +30,7 @@ const OPENAI_COMPAT = [
   },
   {
     id: 'doubao',
-    displayName: '豆包',
+    displayName: 'Doubao',
     defaultEndpoint: 'https://ark.cn-beijing.volces.com/api/v3/chat/completions',
     defaultModel: 'doubao-seed-2.0-lite',
   },

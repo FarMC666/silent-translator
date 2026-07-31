@@ -64,22 +64,3 @@ export async function translate(opts: TranslateOptions): Promise<TranslationResu
 
   return provider.translate({ text, from, to, signal: opts.signal }, cfg);
 }
-
-/**
- * Pre-authorize a provider's host permission from a user-gesture context
- * (e.g. options page save button). Call this after saving an API key so
- * the user doesn't encounter a permission error during subsequent
- * selection translation via the context menu.
- */
-export async function preAuthorizeProvider(providerId: string): Promise<boolean> {
-  const registry = getRegistry();
-  const provider = registry.get(providerId);
-  if (!provider) return false;
-
-  const state = await loadState();
-  const cfg = state.providers.find((p) => p.id === providerId);
-  const endpoint = cfg?.endpoint || provider.meta.defaultEndpoint;
-  if (!endpoint) return true; // no endpoint to authorize
-
-  return ensureHostPermission(endpoint);
-}

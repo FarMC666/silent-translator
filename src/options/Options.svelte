@@ -10,9 +10,9 @@
     removeCustomProvider,
   } from '@/core/storage';
   import { markTargetLangUserSet } from '@/core/language';
-  import { preAuthorizeProvider } from '@/core/translate';
   import { applyTheme, watchSystemTheme } from '@/core/theme';
-  import { TARGET_LANGS, SOURCE_LANGS } from '@/core/langs';
+  import { originFromEndpoint } from '@/core/permissions';
+  import { TARGET_LANGS, SOURCE_LANGS, AUTO_DETECT_KEY } from '@/core/langs';
   import type { ProviderMeta } from '@/providers/types';
   import type {
     StoredProviderConfig,
@@ -80,12 +80,47 @@
   }
 
   async function saveProvider(id: string) {
-    await upsertProvider({ ...configs[id], id });
-    // Pre-authorize the provider's host permission so selection translation
-    // (which runs in a background SW without user gesture) works seamlessly.
-    if (configs[id].apiKey) {
-      preAuthorizeProvider(id).catch(() => { /* not critical if it fails */ });
+    const cfg = configs[id];
+    if (!cfg) return;
+
+    // If API key is provided, test it first (triggers permission prompt in user gesture).
+    if (cfg.apiKey) {
+      const provider = registry.get(id);
+      const endpoint = cfg.endpoint || provider?.meta.defaultEndpoint;
+      if (endpoint) {
+        const origin = originFromEndpoint(endpoint);
+        // Request host permission in the user gesture context.
+        const hasPerm = await chrome.permissions.request({ origins: [origin] });
+        if (!hasPerm) {
+          flashSaved(id); // permission denied — still save, but warn
+          return;
+        }
+        // Attempt a test translation.
+        const targetLangForTest = 'en';
+        try {
+          await new Promise<void>((resolve, reject) => {
+            chrome.runtime.sendMessage({
+              type: 'TEST_TRANSLATE',
+              providerId: id,
+              text: 'Hello',
+              from: 'auto',
+              to: targetLangForTest,
+            }, (response) => {
+              if (chrome.runtime.lastError) reject(new Error(chrome.runtime.lastError.message));
+              else if (response?.error) reject(new Error(response.error));
+              else resolve();
+            });
+          });
+        } catch (e) {
+          // Test failed — show error, don't save
+          flashSaved(id); // misuse flashSaved to show error briefly
+          alert(t('errorTranslateFailed') + ': ' + (e instanceof Error ? e.message : String(e)));
+          return;
+        }
+      }
     }
+
+    await upsertProvider({ ...cfg, id });
     flashSaved(id);
   }
 
@@ -162,7 +197,7 @@
       <label class="field">
         <span class="field__label">{t('sourceLang')}</span>
         <select bind:value={sourceLang} onchange={onSourceChange}>
-          {#each SOURCE_LANGS as l (l.code)}<option value={l.code}>{l.label}</option>{/each}
+          {#each SOURCE_LANGS as l (l.code)}<option value={l.code}>{l.code === 'auto' ? t(AUTO_DETECT_KEY) : l.label}</option>{/each}
         </select>
       </label>
       <label class="field">
@@ -183,7 +218,7 @@
       <details class="provider">
         <summary>
           <span class="provider__name">{p.displayName}</span>
-          <span class="provider__kind">{p.kind === 'ai' ? 'AI' : t('classicProvider')}</span>
+          <span class="provider__kind">{p.kind === 'ai' ? t('aiProvider') : t('classicProvider')}</span>
           {#if defaultProviderId === p.id}<span class="badge">{t('defaultBadge')}</span>{/if}
         </summary>
 
@@ -249,7 +284,7 @@
                     })}
                 />
               {/if}
-              {#if f.helper}<span class="field__helper">{f.helper}</span>{/if}
+              {#if f.helper}<span class="field__helper">{t(f.helper)}</span>{/if}
             </label>
           {/each}
 

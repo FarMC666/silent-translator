@@ -31,19 +31,19 @@ export function aiConfigSchema(modelPlaceholder: string): ProviderFieldSchema[] 
       label: 'Model',
       type: 'text',
       placeholder: modelPlaceholder,
-      helper: '留空则使用默认模型。',
+      helper: 'helperDefaultModel',
     },
     {
       key: 'endpoint',
       label: 'Endpoint',
       type: 'url',
-      helper: '可覆盖为自建/代理端点；留空使用官方地址。',
+      helper: 'helperEndpoint',
     },
     {
       key: 'systemPrompt',
       label: 'System Prompt',
       type: 'textarea',
-      helper: '留空使用内置翻译提示词。{{targetLang}} / {{sourceLang}} 会被替换。',
+      helper: 'helperSystemPrompt',
     },
   ];
 }
