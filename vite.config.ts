@@ -4,8 +4,20 @@ import { crx } from '@crxjs/vite-plugin';
 import { fileURLToPath, URL } from 'node:url';
 import manifest from './manifest.config';
 
+/** Strip modulepreload links from HTML — they cause "cross-world extension
+ *  resource mismatch" warnings in Chrome extension pages. */
+function stripModulePreload() {
+  return {
+    name: 'strip-modulepreload',
+    enforce: 'post' as const,
+    transformIndexHtml(html: string) {
+      return html.replace(/<link[^>]*rel="modulepreload"[^>]*>/g, '');
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [svelte(), crx({ manifest })],
+  plugins: [svelte(), crx({ manifest }), stripModulePreload()],
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
@@ -14,6 +26,7 @@ export default defineConfig({
   build: {
     target: 'esnext',
     sourcemap: true,
+    modulePreload: { polyfill: false },
   },
   server: {
     port: 5173,
