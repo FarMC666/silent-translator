@@ -11,6 +11,7 @@
   import { loadState, upsertProvider, patchSettings } from '@/core/storage';
   import { resolveTargetLang, markTargetLangUserSet } from '@/core/language';
   import { translate, TranslateError } from '@/core/translate';
+  import { originFromEndpoint } from '@/core/permissions';
   import { applyTheme, watchSystemTheme, type ResolvedTheme } from '@/core/theme';
   import { TARGET_LANGS, SOURCE_LANGS, labelFor, AUTO_DETECT_KEY } from '@/core/langs';
   import type { ProviderMeta } from '@/providers/types';
@@ -37,6 +38,7 @@
   let resolvedTheme = $state<ResolvedTheme>('light');
   let controller: AbortController | undefined;
   let sideSaved = $state(false);
+  let sideError = $state('');
 
   const meta = $derived(registry.get(providerId)?.meta);
   const canSwap = $derived(sourceLang !== 'auto');
@@ -76,6 +78,39 @@
 
   async function persistConfig() {
     config = { ...config, id: providerId };
+    sideError = '';
+
+    // Test translation + request permission if API key is filled.
+    if (config.apiKey && meta) {
+      const endpoint = config.endpoint || meta.defaultEndpoint;
+      if (endpoint) {
+        const origin = originFromEndpoint(endpoint);
+        const hasPerm = await chrome.permissions.request({ origins: [origin] });
+        if (!hasPerm) {
+          sideError = t('errorHostNotGranted');
+          return;
+        }
+        try {
+          await new Promise<void>((resolve, reject) => {
+            chrome.runtime.sendMessage({
+              type: 'TEST_TRANSLATE',
+              providerId,
+              text: 'Hello',
+              from: 'auto',
+              to: targetLang,
+            }, (response) => {
+              if (chrome.runtime.lastError) reject(new Error(chrome.runtime.lastError.message));
+              else if (response?.error) reject(new Error(response.error));
+              else resolve();
+            });
+          });
+        } catch (e) {
+          sideError = t('errorTranslateFailed') + ': ' + (e instanceof Error ? e.message : String(e));
+          return;
+        }
+      }
+    }
+
     await upsertProvider(config);
     await patchSettings({ defaultProviderId: providerId });
     sideSaved = true;
@@ -319,6 +354,9 @@
       <button class="cta" style="margin-top:8px" onclick={persistConfig}>
         {sideSaved ? t('saved') : t('save')}
       </button>
+      {#if sideError}
+        <p class="error" role="alert">{sideError}</p>
+      {/if}
     {/if}
   </details>
 </main>
