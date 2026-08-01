@@ -2,8 +2,11 @@
  * Full-page text walker + translation injector.
  *
  * Uses TreeWalker to find text nodes, skips non-content elements,
- * chunks long text by sentence boundaries, and injects translated
- * spans below the original text. Translates with configurable concurrency.
+ * chunks long text by sentence boundaries, and REPLACES original
+ * text with translation (preserving layout). Original text is saved
+ * for "show original" toggle.
+ *
+ * v0.3.0: replaced "inject below" scheme with text replacement.
  */
 
 import { getCached, setCached, invalidateCache, cacheSize } from './cache';
@@ -15,7 +18,7 @@ const SKIP_TAGS = new Set([
 
 const CHUNK_SIZE = 500;
 const MAX_CONCURRENT = 3;
-const MIN_TEXT_LENGTH = 2;
+const MIN_TEXT_LENGTH = 5;
 
 type TranslateFn = (text: string, context?: string) => Promise<string>;
 
@@ -24,12 +27,11 @@ interface TextNodeInfo {
   text: string;
 }
 
-/** Track injected spans per text node for cleanup. */
-const injectedMap = new WeakMap<Text, HTMLElement>();
+/** Map of original text → for "show original" toggle. */
+const originalMap = new Map<Text, string>();
 
 // ---- Language-script heuristic ----
 
-/** Count CJK characters (Chinese / Japanese kanji) in text. */
 function countCJK(text: string): number {
   let n = 0;
   for (const ch of text) {
@@ -39,7 +41,6 @@ function countCJK(text: string): number {
   return n;
 }
 
-/** Count Japanese-specific kana characters. */
 function countKana(text: string): number {
   let n = 0;
   for (const ch of text) {
@@ -49,7 +50,6 @@ function countKana(text: string): number {
   return n;
 }
 
-/** Count Korean hangul characters. */
 function countHangul(text: string): number {
   let n = 0;
   for (const ch of text) {
@@ -60,8 +60,8 @@ function countHangul(text: string): number {
 }
 
 /**
- * Heuristic: is the text already primarily in the target language's script?
- * Used to skip text nodes that don't need translation.
+ * Is the text already primarily in the target language?
+ * Returns true to SKIP translation.
  */
 function isAlreadyInTargetLang(text: string, targetLang: string): boolean {
   const len = text.length;
@@ -69,32 +69,42 @@ function isAlreadyInTargetLang(text: string, targetLang: string): boolean {
 
   const target = targetLang.toLowerCase();
 
-  // CJK target languages — skip text that's mostly ASCII/Latin
-  if (target === 'zh-cn' || target === 'zh-tw' || target === 'ja') {
+  // CJK target — skip text that's already mostly CJK
+  if (target === 'zh-cn' || target === 'zh-tw') {
+    const cjk = countCJK(text);
+    if (cjk > len * 0.5) return true; // mostly Chinese → already in target
+    return false;
+  }
+
+  // Japanese target — skip text that's already mostly Japanese
+  if (target === 'ja') {
     const cjk = countCJK(text);
     const kana = countKana(text);
-    // Allow short Latin fragments (numbers, URLs) but skip if no CJK/Kana at all
-    if (cjk === 0 && kana === 0) return true;
-    // For Japanese, require at least some kana or substantial CJK
-    if (target === 'ja' && kana === 0 && cjk < len * 0.1) return true;
+    if (cjk + kana > len * 0.3) return true;
     return false;
   }
 
-  // Korean target — skip text without Hangul
+  // Korean target — skip text that's already Hangul
   if (target === 'ko') {
     const hangul = countHangul(text);
-    if (hangul === 0) return true;
+    if (hangul > len * 0.5) return true;
     return false;
   }
 
-  // Latin/other target languages — skip text with CJK/Kana/Hangul majority
+  // Latin/other target — skip text that's mostly non-Latin (needs translation to Latin)
+  // Only translate text that has significant CJK/Kana/Hangul content
   const cjk = countCJK(text);
   const kana = countKana(text);
   const hangul = countHangul(text);
   const nonLatin = cjk + kana + hangul;
-  if (nonLatin > len * 0.3) return true;
-
+  // If most characters are Latin/ASCII already, skip (already in target)
+  if (nonLatin < len * 0.2) return true;
   return false;
+}
+
+/** Check if text is only numbers, punctuation and whitespace. */
+function isOnlyNumbersOrPunctuation(text: string): boolean {
+  return /^[\d\s\p{P}\p{S}]+$/u.test(text);
 }
 
 /** Collect translatable text nodes from the document body. */
@@ -106,7 +116,7 @@ function collectTextNodes(targetLang: string): TextNodeInfo[] {
       acceptNode(node: Text) {
         const text = node.textContent?.trim() ?? '';
         if (text.length < MIN_TEXT_LENGTH) return NodeFilter.FILTER_REJECT;
-        // Skip text already in the target language.
+        if (isOnlyNumbersOrPunctuation(text)) return NodeFilter.FILTER_REJECT;
         if (isAlreadyInTargetLang(text, targetLang)) return NodeFilter.FILTER_REJECT;
         let parent: Node | null = node.parentElement;
         while (parent) {
@@ -125,14 +135,13 @@ function collectTextNodes(targetLang: string): TextNodeInfo[] {
   let node: Text | null;
   while ((node = walker.nextNode() as Text | null)) {
     const text = node.textContent?.trim() ?? '';
-    if (text.length >= MIN_TEXT_LENGTH) {
+    if (text.length >= MIN_TEXT_LENGTH && !isOnlyNumbersOrPunctuation(text)) {
       nodes.push({ node, text });
     }
   }
   return nodes;
 }
 
-/** Split text into chunks at sentence boundaries. */
 function chunkText(text: string, maxSize: number = CHUNK_SIZE): string[] {
   if (text.length <= maxSize) return [text];
 
@@ -164,29 +173,26 @@ function chunkText(text: string, maxSize: number = CHUNK_SIZE): string[] {
   return chunks.filter((c) => c.length >= MIN_TEXT_LENGTH);
 }
 
-/**
- * Run async tasks with a concurrency limit.
- * Returns when all tasks complete.
- */
 async function withConcurrency(
   tasks: Array<() => Promise<void>>,
   limit: number,
 ): Promise<void> {
-  const results: Promise<void>[] = [];
+  const running: Array<Promise<void>> = [];
   for (const task of tasks) {
-    const p = task().then(() => {
-      const idx = results.indexOf(p);
-      if (idx >= 0) results.splice(idx, 1);
-    });
-    results.push(p);
-    if (results.length >= limit) {
-      await Promise.race(results);
+    const p = task()
+      .catch(() => { /* errors handled per-task in translatePage */ })
+      .then(() => {
+        const idx = running.indexOf(p);
+        if (idx >= 0) running.splice(idx, 1);
+      });
+    running.push(p);
+    if (running.length >= limit) {
+      await Promise.race(running);
     }
   }
-  await Promise.all(results);
+  await Promise.all(running);
 }
 
-/** Translate all collectible text nodes on the page. */
 export async function translatePage(
   translateFn: TranslateFn,
   providerId: string,
@@ -202,27 +208,31 @@ export async function translatePage(
   }
 
   const tasks = nodes.map((info) => async () => {
-    const cached = getCached(info.text, providerId, targetLang);
-    if (cached !== undefined) {
-      injectTranslation(info.node, cached);
-    } else {
-      const chunks = chunkText(info.text);
-      let translated: string;
-      if (chunks.length === 1) {
-        translated = await translateFn(info.text);
+    try {
+      const cached = getCached(info.text, providerId, targetLang);
+      if (cached !== undefined) {
+        replaceWithTranslation(info.node, cached);
       } else {
-        const chunkResults: string[] = [];
-        for (let i = 0; i < chunks.length; i++) {
-          const cCached = getCached(chunks[i], providerId, targetLang);
-          chunkResults.push(cCached !== undefined ? cCached : await translateFn(chunks[i]));
+        const chunks = chunkText(info.text);
+        let translated: string;
+        if (chunks.length === 1) {
+          translated = await translateFn(info.text, /*context*/ info.text);
+        } else {
+          const chunkResults: string[] = [];
+          for (let i = 0; i < chunks.length; i++) {
+            const cCached = getCached(chunks[i], providerId, targetLang);
+            chunkResults.push(cCached !== undefined ? cCached : await translateFn(chunks[i], chunks[i]));
+          }
+          for (let i = 0; i < chunks.length; i++) {
+            setCached(chunks[i], providerId, targetLang, chunkResults[i]);
+          }
+          translated = chunkResults.join('');
         }
-        for (let i = 0; i < chunks.length; i++) {
-          setCached(chunks[i], providerId, targetLang, chunkResults[i]);
-        }
-        translated = chunkResults.join('');
+        setCached(info.text, providerId, targetLang, translated);
+        replaceWithTranslation(info.node, translated);
       }
-      setCached(info.text, providerId, targetLang, translated);
-      injectTranslation(info.node, translated);
+    } catch {
+      // Individual node translation failed — skip and continue.
     }
     done++;
     onProgress(done, total);
@@ -231,53 +241,41 @@ export async function translatePage(
   await withConcurrency(tasks, MAX_CONCURRENT);
 }
 
-/** Inject translated text BELOW the original text node's parent. */
-function injectTranslation(node: Text, translation: string): void {
-  // Check for existing injection.
-  const existing = injectedMap.get(node);
-  if (existing) {
-    existing.textContent = translation;
-    return;
+/** Replace text node content with translation; save original for toggle. */
+function replaceWithTranslation(node: Text, translation: string): void {
+  // Save original if not already saved.
+  if (!originalMap.has(node)) {
+    originalMap.set(node, node.textContent ?? '');
   }
-
-  const span = document.createElement('span');
-  span.className = 'st-fullpage-trans';
-  span.style.cssText =
-    'display:block;color:#0d9488;font-style:italic;margin-top:1px;font-size:0.95em;';
-  span.textContent = translation;
-
-  const parent = node.parentNode;
-  if (!parent) return;
-
-  if (parent.nodeType === Node.ELEMENT_NODE) {
-    const tag = (parent as Element).tagName;
-    if (tag === 'P' || tag === 'LI' || tag === 'TD' || tag === 'TH' ||
-        tag === 'H1' || tag === 'H2' || tag === 'H3' || tag === 'H4' ||
-        tag === 'H5' || tag === 'H6' || tag === 'DIV' || tag === 'BLOCKQUOTE') {
-      (parent as Element).insertAdjacentElement('afterend', span);
-    } else {
-      // Inline context: wrap text in a span, insert translation after.
-      const origWrap = document.createElement('span');
-      origWrap.className = 'st-fullpage-orig';
-      parent.replaceChild(origWrap, node);
-      origWrap.appendChild(node);
-      origWrap.insertAdjacentElement('afterend', span);
-    }
-  }
-  injectedMap.set(node, span);
+  node.textContent = translation;
 }
 
-/** Remove all injected translation spans and restore original text nodes. */
-export function removeTranslations(): void {
-  document.querySelectorAll('.st-fullpage-trans').forEach((el) => el.remove());
-  document.querySelectorAll('.st-fullpage-orig').forEach((el) => {
-    const parent = el.parentNode;
-    if (!parent) return;
-    while (el.firstChild) {
-      parent.insertBefore(el.firstChild, el);
+/** Restore all replaced text nodes to their original text. */
+export function restoreOriginals(): void {
+  for (const [node, original] of originalMap) {
+    if (node.isConnected) {
+      node.textContent = original;
     }
-    parent.removeChild(el);
-  });
+  }
+}
+
+/** Re-apply translations from cache. */
+export function reapplyTranslations(providerId: string, targetLang: string): void {
+  for (const [node] of originalMap) {
+    if (!node.isConnected) continue;
+    const original = originalMap.get(node);
+    if (!original) continue;
+    const cached = getCached(original, providerId, targetLang);
+    if (cached !== undefined) {
+      node.textContent = cached;
+    }
+  }
+}
+
+/** Remove all tracked nodes and restore originals. */
+export function removeTranslations(): void {
+  restoreOriginals();
+  originalMap.clear();
 }
 
 export { invalidateCache, cacheSize };

@@ -40,8 +40,10 @@
   let newEndpoint = $state('');
   let newModel = $state('');
   let addError = $state('');
+  let providerError = $state<Record<string, string>>({});
 
   onMount(async () => {
+    document.title = t('optionsTitle');
     await syncCustomProviders();
     await refresh();
   });
@@ -82,6 +84,7 @@
   async function saveProvider(id: string) {
     const cfg = configs[id];
     if (!cfg) return;
+    providerError = { ...providerError, [id]: '' };
 
     // If API key is provided, test it first (triggers permission prompt in user gesture).
     if (cfg.apiKey) {
@@ -89,14 +92,12 @@
       const endpoint = cfg.endpoint || provider?.meta.defaultEndpoint;
       if (endpoint) {
         const origin = originFromEndpoint(endpoint);
-        // Request host permission in the user gesture context.
         const hasPerm = await chrome.permissions.request({ origins: [origin] });
         if (!hasPerm) {
-          flashSaved(id); // permission denied — still save, but warn
+          providerError = { ...providerError, [id]: t('errorHostNotGranted') };
           return;
         }
         // Attempt a test translation.
-        const targetLangForTest = 'en';
         try {
           await new Promise<void>((resolve, reject) => {
             chrome.runtime.sendMessage({
@@ -104,7 +105,7 @@
               providerId: id,
               text: 'Hello',
               from: 'auto',
-              to: targetLangForTest,
+              to: 'en',
             }, (response) => {
               if (chrome.runtime.lastError) reject(new Error(chrome.runtime.lastError.message));
               else if (response?.error) reject(new Error(response.error));
@@ -112,9 +113,7 @@
             });
           });
         } catch (e) {
-          // Test failed — show error, don't save
-          flashSaved(id); // misuse flashSaved to show error briefly
-          alert(t('errorTranslateFailed') + ': ' + (e instanceof Error ? e.message : String(e)));
+          providerError = { ...providerError, [id]: t('errorTranslateFailed') + ': ' + (e instanceof Error ? e.message : String(e)) };
           return;
         }
       }
@@ -305,6 +304,9 @@
               </button>
             {/if}
           </div>
+          {#if providerError[p.id]}
+            <p class="error" role="alert">{providerError[p.id]}</p>
+          {/if}
         </div>
       </details>
     {/each}
