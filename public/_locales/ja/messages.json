@@ -254,12 +254,7 @@
     "message": "翻訳中…"
   },
   "toolbarDone": {
-    "message": "完了（$COUNT$ セグメント）",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
+    "message": "完了（__COUNT__ セグメント）"
   },
   "toolbarError": {
     "message": "エラー"

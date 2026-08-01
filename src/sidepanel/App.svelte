@@ -36,6 +36,7 @@
   let theme = $state<ThemePref>('system');
   let resolvedTheme = $state<ResolvedTheme>('light');
   let controller: AbortController | undefined;
+  let sideSaved = $state(false);
 
   const meta = $derived(registry.get(providerId)?.meta);
   const canSwap = $derived(sourceLang !== 'auto');
@@ -77,6 +78,8 @@
     config = { ...config, id: providerId };
     await upsertProvider(config);
     await patchSettings({ defaultProviderId: providerId });
+    sideSaved = true;
+    setTimeout(() => (sideSaved = false), 1500);
   }
 
   async function onTargetChange() {
@@ -313,6 +316,9 @@
           </label>
         {/if}
       {/each}
+      <button class="cta" style="margin-top:8px" onclick={persistConfig}>
+        {sideSaved ? t('saved') : t('save')}
+      </button>
     {/if}
   </details>
 </main>

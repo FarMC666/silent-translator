@@ -57,7 +57,7 @@ async function translateChunk(text: string, context?: string): Promise<string> {
 function statusText(key: keyof ToolbarI18n, ...args: string[]): string {
   const tmpl = _i18n?.[key] ?? key;
   let result = tmpl;
-  const placeholders = ['$COUNT$', '$LANG$', '$NAME$'];
+  const placeholders = ['__COUNT__', '$LANG$', '$NAME$'];
   for (let i = 0; i < args.length && i < placeholders.length; i++) {
     result = result.replace(placeholders[i], args[i]);
   }

@@ -254,12 +254,7 @@
     "message": "Translating…"
   },
   "toolbarDone": {
-    "message": "Done ($COUNT$ segments)",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
+    "message": "Done (__COUNT__ segments)"
   },
   "toolbarError": {
     "message": "Error"
