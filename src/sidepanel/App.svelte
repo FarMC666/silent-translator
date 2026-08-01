@@ -80,7 +80,7 @@
     config = { ...config, id: providerId };
     sideError = '';
 
-    // Test translation + request permission if API key is filled.
+    // Request host permission if API key is filled (user gesture context).
     if (config.apiKey && meta) {
       const endpoint = config.endpoint || meta.defaultEndpoint;
       if (endpoint) {
@@ -90,29 +90,35 @@
           sideError = t('errorHostNotGranted');
           return;
         }
-        try {
-          await new Promise<void>((resolve, reject) => {
-            chrome.runtime.sendMessage({
-              type: 'TEST_TRANSLATE',
-              providerId,
-              text: 'Hello',
-              from: 'auto',
-              to: targetLang,
-            }, (response) => {
-              if (chrome.runtime.lastError) reject(new Error(chrome.runtime.lastError.message));
-              else if (response?.error) reject(new Error(response.error));
-              else resolve();
-            });
-          });
-        } catch (e) {
-          sideError = t('errorTranslateFailed') + ': ' + (e instanceof Error ? e.message : String(e));
-          return;
-        }
       }
     }
 
+    // Save first so the SW can read the config for the test.
     await upsertProvider(config);
     await patchSettings({ defaultProviderId: providerId });
+
+    // Test translation after saving.
+    if (config.apiKey && meta) {
+      try {
+        await new Promise<void>((resolve, reject) => {
+          chrome.runtime.sendMessage({
+            type: 'TEST_TRANSLATE',
+            providerId,
+            text: 'Hello',
+            from: 'auto',
+            to: targetLang,
+          }, (response) => {
+            if (chrome.runtime.lastError) reject(new Error(chrome.runtime.lastError.message));
+            else if (response?.error) reject(new Error(response.error));
+            else resolve();
+          });
+        });
+      } catch (e) {
+        sideError = t('errorTranslateFailed') + ': ' + (e instanceof Error ? e.message : String(e));
+        return;
+      }
+    }
+
     sideSaved = true;
     setTimeout(() => (sideSaved = false), 1500);
   }

@@ -86,7 +86,7 @@
     if (!cfg) return;
     providerError = { ...providerError, [id]: '' };
 
-    // If API key is provided, test it first (triggers permission prompt in user gesture).
+    // Request host permission in user gesture context.
     if (cfg.apiKey) {
       const provider = registry.get(id);
       const endpoint = cfg.endpoint || provider?.meta.defaultEndpoint;
@@ -97,29 +97,34 @@
           providerError = { ...providerError, [id]: t('errorHostNotGranted') };
           return;
         }
-        // Attempt a test translation.
-        try {
-          await new Promise<void>((resolve, reject) => {
-            chrome.runtime.sendMessage({
-              type: 'TEST_TRANSLATE',
-              providerId: id,
-              text: 'Hello',
-              from: 'auto',
-              to: 'en',
-            }, (response) => {
-              if (chrome.runtime.lastError) reject(new Error(chrome.runtime.lastError.message));
-              else if (response?.error) reject(new Error(response.error));
-              else resolve();
-            });
-          });
-        } catch (e) {
-          providerError = { ...providerError, [id]: t('errorTranslateFailed') + ': ' + (e instanceof Error ? e.message : String(e)) };
-          return;
-        }
       }
     }
 
+    // Save first so the SW can read the config for the test.
     await upsertProvider({ ...cfg, id });
+
+    // Test translation after saving.
+    if (cfg.apiKey) {
+      try {
+        await new Promise<void>((resolve, reject) => {
+          chrome.runtime.sendMessage({
+            type: 'TEST_TRANSLATE',
+            providerId: id,
+            text: 'Hello',
+            from: 'auto',
+            to: 'en',
+          }, (response) => {
+            if (chrome.runtime.lastError) reject(new Error(chrome.runtime.lastError.message));
+            else if (response?.error) reject(new Error(response.error));
+            else resolve();
+          });
+        });
+      } catch (e) {
+        providerError = { ...providerError, [id]: t('errorTranslateFailed') + ': ' + (e instanceof Error ? e.message : String(e)) };
+        return;
+      }
+    }
+
     flashSaved(id);
   }
 
