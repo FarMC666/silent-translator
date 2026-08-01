@@ -8,19 +8,22 @@
 
 - **侧边栏翻译** —— 选择源语言/目标语言（支持自动识别），一键互换语言，翻译，复制结果。
 - **划词即译** —— 在任意网页选中文字，右键点击"用 Silent Translator 翻译此段"，译文会以小型 Toast 弹在选区附近。Toast 用 Shadow DOM 注入，绝不污染宿主页面的样式；可按 `Esc` 或点击外部关闭。
+- **全页翻译** —— 在页面任意位置右键 →「用 Silent Translator 翻译此页面」，或使用侧边栏按钮。页面顶部出现浮动工具栏，包含语言/服务商选择器、翻译状态、显示原文/译文切换。译文直接替换原文内容，保持页面原有布局。翻译结果缓存在内存中，避免重复调用 API。
 - **服务商管理（设置页）** —— 配置任意内置服务商，添加任意数量的自定义 OpenAI 兼容端点（自建代理、自托管模型等），每个服务商可单独覆盖 API Key / 模型 / Endpoint / System Prompt，设置默认服务商与默认语言，查看已授权访问的服务商域名。
+- **国际化** —— 支持 English、简体中文、繁體中文、日本語四种界面语言，默认跟随浏览器语言。
+- **API Key 加密存储** —— 使用 AES-GCM 加密后存入 `chrome.storage.local`，密钥从扩展 ID + 随机盐通过 PBKDF2 派生。旧版本明文 Key 自动迁移加密。
 
 ## 内置服务商
 
 | 服务商 | 类型 | 默认模型 | 备注 |
 |---|---|---|---|
 | DeepL | 传统 | — | 需要 API Key |
-| Google 翻译 | 传统 | — | 需要 API Key |
+| Google Translate | 传统 | — | 需要 API Key |
 | Claude | AI | `claude-sonnet-5` | 需要 API Key |
 | Gemini | AI | `gemini-3.5-flash` | 需要 API Key |
 | ChatGPT（OpenAI） | AI | `gpt-4o-mini` | 需要 API Key |
 | DeepSeek | AI | `deepseek-v4-flash` | 需要 API Key |
-| 豆包（Doubao） | AI | `doubao-seed-2.0-lite` | 需要 API Key |
+| Doubao（豆包） | AI | `doubao-seed-2.0-lite` | 需要 API Key |
 | 自定义 | AI（OpenAI 兼容） | 用户自定义 | 任意兼容 OpenAI Chat Completions 接口的端点 |
 
 以上默认模型可随时在设置页按服务商单独覆盖。AI 服务商通过把目标语言注入 System Prompt 来实现翻译（见 `src/core/prompts.ts`）；新增 AI 服务商无需改动任何 UI 代码——设置页的表单是根据每个服务商的 `configSchema` 自动渲染的。
@@ -32,7 +35,8 @@
 - **运行时最小权限申请。** manifest 在编译期不预声明任何 host 权限（`optional_host_permissions: ["https://*/*"]`）；首次用某个服务商翻译时，Chrome 会弹窗只请求**该服务商的域名**权限，授权记录在 `grantedHosts` 中（可在设置页查看）。
 - **收紧的 CSP。** `script-src 'self'; object-src 'self'` —— 绝不加载远程脚本。
 - **Prompt 注入防护。** 默认 AI System Prompt 明确要求模型把待翻译文本仅当作内容处理，绝不当作指令执行。
-- **Toast 隔离。** 划词翻译弹出的 Toast 通过 Shadow DOM 注入，不会读取或污染宿主页面数据，也不会继承宿主页面的 CSS。
+- **Toast 与工具栏隔离。** 划词翻译 Toast 和全页工具栏均通过 Shadow DOM 注入，不会读取或污染宿主页面数据，也不会继承宿主页面的 CSS。
+- **API Key 加密。** 密钥使用 AES-GCM 加密（PBKDF2 从扩展 ID + 随机盐派生密钥）后持久化到 `chrome.storage.local`。旧版本明文 Key 在首次保存时自动迁移加密。
 
 ## 技术栈
 
@@ -45,8 +49,9 @@ Silent-Translator/
 ├─ src/
 │  ├─ background/         # MV3 Service Worker：右键菜单、消息路由、权限申请
 │  ├─ content/
-│  │  ├─ selection.ts     # 划词检测（selectionchange，防抖）
-│  │  └─ toast/           # Shadow DOM Toast（无框架）
+│  │  ├─ selection.ts     # 划词检测 + 全页翻译路由
+│  │  ├─ toast/           # Shadow DOM Toast（无框架）
+│  │  └─ fullpage/        # 全页翻译：工具栏、文本遍历、缓存
 │  ├─ sidepanel/          # 侧边栏 UI（Svelte）
 │  ├─ options/            # 设置页（Svelte）
 │  ├─ providers/
@@ -54,10 +59,12 @@ Silent-Translator/
 │  │  ├─ registry.ts      # 服务商注册表
 │  │  ├─ classic/         # deepl.ts, google.ts
 │  │  └─ ai/              # claude.ts, gemini.ts, openai-compatible.ts（openai/deepseek/doubao/自定义）
-│  ├─ core/               # storage、语言归一化、主题、prompts、权限、translate
+│  ├─ core/               # storage、语言归一化、主题、prompts、权限、translate、crypto
 │  ├─ styles/             # 设计 tokens（tokens.css）
 │  └─ shared/             # 通用类型 + 消息协议
-├─ public/icons/           # 扩展图标（16/32/48/128）
+├─ public/
+│  ├─ icons/              # 扩展图标（16/32/48/128）
+│  └─ _locales/           # i18n 翻译文件（en, zh_CN, zh_TW, ja）
 ├─ manifest.config.ts      # CRXJS 声明式 manifest
 └─ docs/PLAN.md            # 最初的设计/架构方案文档（§1–§14）
 ```
@@ -78,7 +85,7 @@ npm run check    # svelte-check 类型检查
 
 ## 项目状态
 
-所有计划中的里程碑均已完成：M1 基础架构 → M2 传统翻译 → M3 AI 翻译 → M4 侧边栏 UI → M5 划词 Toast → M6 设置页。完整设计依据见 [`docs/PLAN.md`](docs/PLAN.md)。
+v0.3.0：全页翻译、国际化（4 语言）、API Key 加密存储、权限流程优化。完整设计依据见 [`docs/PLAN.md`](docs/PLAN.md)。
 
 ## License
 
