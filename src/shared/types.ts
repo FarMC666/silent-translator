@@ -84,7 +84,7 @@ export interface ToastI18n {
   provider: string;
   close: string;
   translateFailed: string;
-  detectedLang: string; // template with $1 placeholder
+  detectedLang: string; // template with $LANG$ placeholder
   autoDetect: string;
 }
 
