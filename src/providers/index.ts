@@ -12,6 +12,7 @@ import { createGoogleProvider } from './classic/google';
 import { createClaudeProvider } from './ai/claude';
 import { createGeminiProvider } from './ai/gemini';
 import { createOpenAICompatibleProvider } from './ai/openai-compatible';
+import { loadState } from '@/core/storage';
 import type { ProviderRegistry } from './types';
 
 /** OpenAI-compatible providers share one adapter; only their endpoint/model differ. */
@@ -69,6 +70,7 @@ export function registerCustomProvider(spec: {
       displayName: spec.displayName,
       defaultEndpoint: spec.endpoint,
       defaultModel: spec.defaultModel,
+      builtin: false,
     }),
   );
 }
@@ -79,10 +81,14 @@ export function registerCustomProvider(spec: {
  * startup so custom providers appear everywhere with no UI change.
  */
 export async function syncCustomProviders(): Promise<void> {
-  const { loadState } = await import('@/core/storage');
   const state = await loadState();
   const reg = getRegistry();
+  const storedIds = new Set(state.customProviders.map((spec) => spec.id));
+  for (const meta of reg.list()) {
+    if (!meta.builtin && !storedIds.has(meta.id)) reg.unregister(meta.id);
+  }
   for (const spec of state.customProviders) {
-    if (!reg.get(spec.id)) registerCustomProvider(spec);
+    // Re-register so edits to display name/default endpoint/model take effect.
+    registerCustomProvider(spec);
   }
 }

@@ -11,7 +11,7 @@
   import { loadState, upsertProvider, patchSettings } from '@/core/storage';
   import { resolveTargetLang, markTargetLangUserSet } from '@/core/language';
   import { translate, TranslateError } from '@/core/translate';
-  import { originFromEndpoint } from '@/core/permissions';
+  import { ensureHostPermission } from '@/core/permissions';
   import { applyTheme, watchSystemTheme, type ResolvedTheme } from '@/core/theme';
   import { TARGET_LANGS, SOURCE_LANGS, labelFor, AUTO_DETECT_KEY } from '@/core/langs';
   import type { ProviderMeta } from '@/providers/types';
@@ -76,7 +76,7 @@
     await patchSettings({ defaultProviderId: providerId });
   }
 
-  async function persistConfig() {
+  async function persistConfig(testConnection = true): Promise<boolean> {
     config = { ...config, id: providerId };
     sideError = '';
 
@@ -84,11 +84,15 @@
     if (config.apiKey && meta) {
       const endpoint = config.endpoint || meta.defaultEndpoint;
       if (endpoint) {
-        const origin = originFromEndpoint(endpoint);
-        const hasPerm = await chrome.permissions.request({ origins: [origin] });
-        if (!hasPerm) {
-          sideError = t('errorHostNotGranted');
-          return;
+        try {
+          const hasPerm = await ensureHostPermission(endpoint);
+          if (!hasPerm) {
+            sideError = t('errorHostNotGranted');
+            return false;
+          }
+        } catch {
+          sideError = t('errorInvalidUrl');
+          return false;
         }
       }
     }
@@ -98,7 +102,7 @@
     await patchSettings({ defaultProviderId: providerId });
 
     // Test translation after saving.
-    if (config.apiKey && meta) {
+    if (testConnection && config.apiKey && meta) {
       try {
         await new Promise<void>((resolve, reject) => {
           chrome.runtime.sendMessage({
@@ -115,12 +119,15 @@
         });
       } catch (e) {
         sideError = t('errorTranslateFailed') + ': ' + (e instanceof Error ? e.message : String(e));
-        return;
+        return false;
       }
     }
 
-    sideSaved = true;
-    setTimeout(() => (sideSaved = false), 1500);
+    if (testConnection) {
+      sideSaved = true;
+      setTimeout(() => (sideSaved = false), 1500);
+    }
+    return true;
   }
 
   async function onTargetChange() {
@@ -154,9 +161,14 @@
       error = t('errorNoText');
       return;
     }
-    await persistConfig();
     controller?.abort();
-    controller = new AbortController();
+    const currentController = new AbortController();
+    controller = currentController;
+    const ready = await persistConfig(false);
+    if (!ready) {
+      error = sideError;
+      return;
+    }
     loading = true;
     try {
       const result = await translate({
@@ -164,14 +176,14 @@
         providerId,
         to: targetLang,
         from: sourceLang,
-        signal: controller.signal,
+        signal: currentController.signal,
       });
       output = result.text;
       detected = result.detectedSourceLang;
     } catch (e) {
       error = e instanceof TranslateError || e instanceof Error ? e.message : String(e);
     } finally {
-      loading = false;
+      if (controller === currentController) loading = false;
     }
   }
 
@@ -202,6 +214,9 @@
       providers: providers.map((p) => ({ id: p.id, displayName: p.displayName })),
       currentProviderId: state.settings.defaultProviderId ?? providerId,
       toolbarI18n: {
+        sourceLang: t('sourceLang'),
+        targetLang: t('targetLang'),
+        provider: t('provider'),
         translateBtn: t('toolbarTranslate'),
         showOriginal: t('toolbarShowOriginal'),
         showTranslation: t('toolbarShowTranslation'),
@@ -350,15 +365,14 @@
                 value={(config as unknown as Record<string, string>)[f.key] ?? ''}
                 oninput={(e) =>
                   (config = { ...config, [f.key]: (e.currentTarget as HTMLInputElement).value })}
-                onblur={persistConfig}
               />
             {/if}
             {#if f.helper}<span class="field__helper">{t(f.helper)}</span>{/if}
           </label>
         {/if}
       {/each}
-      <button class="cta" style="margin-top:8px" onclick={persistConfig}>
-        {sideSaved ? t('saved') : t('save')}
+      <button class="cta" style="margin-top:8px" onclick={() => persistConfig(true)}>
+        {sideSaved ? t('saved') : t('testBeforeSave')}
       </button>
       {#if sideError}
         <p class="error" role="alert">{sideError}</p>

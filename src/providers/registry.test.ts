@@ -49,6 +49,28 @@ describe('registry', () => {
     // one build for register() meta read + one lazy instance; get() reuses cache
     expect(built).toBeLessThanOrEqual(3);
   });
+
+  it('unregisters providers and cached instances', () => {
+    const reg = createRegistry();
+    reg.register(() => ({
+      meta: {
+        id: 'custom-x',
+        displayName: 'X',
+        kind: 'ai',
+        builtin: false,
+        requiresApiKey: true,
+        supportsAutoDetect: true,
+        configSchema: [],
+      },
+      async translate() {
+        return { text: 't', providerId: 'custom-x' };
+      },
+    }));
+    expect(reg.get('custom-x')).toBeDefined();
+    reg.unregister('custom-x');
+    expect(reg.get('custom-x')).toBeUndefined();
+    expect(reg.list()).toEqual([]);
+  });
 });
 
 describe('built-in registry', () => {

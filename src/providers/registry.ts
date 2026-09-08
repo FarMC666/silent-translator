@@ -18,6 +18,10 @@ export function createRegistry(): ProviderRegistry {
       factories.set(meta.id, factory);
       instances.delete(meta.id); // reset any cached instance
     },
+    unregister(id) {
+      factories.delete(id);
+      instances.delete(id);
+    },
     get(id) {
       if (!factories.has(id)) return undefined;
       let inst = instances.get(id);

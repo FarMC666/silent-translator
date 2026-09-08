@@ -7,8 +7,8 @@ import pkg from './package.json';
  * Privacy posture (§11):
  * - No `webRequest`, no full `tabs`, no analytics/telemetry permissions.
  * - `host_permissions` is intentionally EMPTY. Provider endpoints are user-defined
- *   and unknown at build time, so we request them at runtime via
- *   `chrome.permissions.request` against `optional_host_permissions` (§14.6 decision).
+ *   and unknown at build time, so HTTP(S) origins are requested individually at
+ *   runtime via `chrome.permissions.request` (§14.6 decision).
  * - CSP forbids remote scripts; fonts/icons are bundled locally (no CDN).
  */
 export default defineManifest({
@@ -57,10 +57,10 @@ export default defineManifest({
     open_in_tab: true,
   },
 
-  permissions: ['storage', 'contextMenus', 'sidePanel', 'activeTab', 'scripting'],
+  permissions: ['storage', 'contextMenus', 'sidePanel'],
 
-  // Empty at build time — granted per provider host at runtime (§14.6).
-  optional_host_permissions: ['https://*/*'],
+  // Empty at build time — HTTP(S) origins are granted per provider at runtime.
+  optional_host_permissions: ['https://*/*', 'http://*/*'],
 
   content_security_policy: {
     extension_pages: "script-src 'self'; object-src 'self'",

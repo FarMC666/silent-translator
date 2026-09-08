@@ -64,6 +64,17 @@ describe('storage', () => {
     expect(state.settings.sourceLang).toBe('auto'); // untouched
   });
 
+  it('serializes concurrent read-modify-write updates', async () => {
+    const area = makeFakeArea();
+    await Promise.all([
+      patchSettings({ theme: 'dark' }, area),
+      patchSettings({ sourceLang: 'ja' }, area),
+    ]);
+    const state = await loadState(area);
+    expect(state.settings.theme).toBe('dark');
+    expect(state.settings.sourceLang).toBe('ja');
+  });
+
   it('upsertProvider inserts then updates by id', async () => {
     const area = makeFakeArea();
     await upsertProvider({ id: 'claude', apiKey: 'a' }, area);

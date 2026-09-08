@@ -11,7 +11,7 @@
   } from '@/core/storage';
   import { markTargetLangUserSet } from '@/core/language';
   import { applyTheme, watchSystemTheme } from '@/core/theme';
-  import { originFromEndpoint } from '@/core/permissions';
+  import { ensureHostPermission, originFromEndpoint } from '@/core/permissions';
   import { TARGET_LANGS, SOURCE_LANGS, AUTO_DETECT_KEY } from '@/core/langs';
   import type { ProviderMeta } from '@/providers/types';
   import type {
@@ -91,10 +91,14 @@
       const provider = registry.get(id);
       const endpoint = cfg.endpoint || provider?.meta.defaultEndpoint;
       if (endpoint) {
-        const origin = originFromEndpoint(endpoint);
-        const hasPerm = await chrome.permissions.request({ origins: [origin] });
-        if (!hasPerm) {
-          providerError = { ...providerError, [id]: t('errorHostNotGranted') };
+        try {
+          const hasPerm = await ensureHostPermission(endpoint);
+          if (!hasPerm) {
+            providerError = { ...providerError, [id]: t('errorHostNotGranted') };
+            return;
+          }
+        } catch {
+          providerError = { ...providerError, [id]: t('errorInvalidUrl') };
           return;
         }
       }
@@ -147,13 +151,13 @@
       return;
     }
     try {
-      new URL(newEndpoint);
+      originFromEndpoint(newEndpoint);
     } catch {
       addError = t('errorInvalidUrl');
       return;
     }
     const spec: CustomProviderSpec = {
-      id: `custom-${providers.length}-${newName.trim().toLowerCase().replace(/\s+/g, '-')}`,
+      id: `custom-${crypto.randomUUID()}`,
       displayName: newName.trim(),
       endpoint: newEndpoint.trim(),
       defaultModel: newModel.trim() || 'gpt-4o-mini',
@@ -167,6 +171,7 @@
   async function deleteCustom(id: string, name: string) {
     if (!confirm(t('confirmDeleteProvider', [name]))) return;
     await removeCustomProvider(id);
+    registry.unregister(id);
     await refresh();
   }
 
@@ -294,7 +299,7 @@
 
           <div class="provider__actions">
             <button class="btn btn--primary" onclick={() => saveProvider(p.id)}>
-              {saved === p.id ? t('saved') : t('save')}
+              {saved === p.id ? t('saved') : t('testBeforeSave')}
             </button>
             <button
               class="btn"

@@ -25,6 +25,7 @@ export interface OpenAICompatSpec {
   displayName: string;
   defaultEndpoint: string;
   defaultModel: string;
+  builtin?: boolean;
 }
 
 interface ChatResponse {
@@ -37,7 +38,7 @@ export function openAICompatMeta(spec: OpenAICompatSpec): ProviderMeta {
     id: spec.id,
     displayName: spec.displayName,
     kind: 'ai',
-    builtin: true,
+    builtin: spec.builtin ?? true,
     defaultEndpoint: spec.defaultEndpoint,
     requiresApiKey: true,
     supportsAutoDetect: true,

@@ -12,6 +12,9 @@ import { loadState, updateState, type StorageArea } from './storage';
 /** Turn an endpoint URL into a permission origin pattern, e.g. "https://api.deepl.com/*". */
 export function originFromEndpoint(endpoint: string): string {
   const url = new URL(endpoint);
+  if ((url.protocol !== 'https:' && url.protocol !== 'http:') || !url.hostname) {
+    throw new TypeError('Provider endpoint must be an HTTP or HTTPS URL');
+  }
   return `${url.protocol}//${url.host}/*`;
 }
 

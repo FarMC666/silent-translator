@@ -61,6 +61,7 @@ export interface TranslationProvider {
 
 export interface ProviderRegistry {
   register(factory: () => TranslationProvider): void;
+  unregister(id: string): void;
   get(id: string): TranslationProvider | undefined;
   list(): ProviderMeta[];
 }

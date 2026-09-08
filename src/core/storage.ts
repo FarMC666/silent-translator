@@ -1,15 +1,16 @@
 /**
  * chrome.storage.local wrapper (docs/PLAN.md §7).
  *
- * All app state lives under a single root key so reads/writes are atomic and
- * easy to migrate. Nothing here ever leaves the device (§11): no sync storage,
+ * All app state lives under a single root key so snapshots are easy to migrate;
+ * read-modify-write updates are serialized to prevent lost updates. Nothing
+ * here ever leaves the device (§11): no sync storage,
  * no network. The storage area is injectable so unit tests can run without a
  * browser (see storage.test.ts).
  *
  * v0.3.0: API keys are transparently encrypted at rest using AES-GCM (see
  * crypto.ts). The in-memory StorageState always holds decrypted values;
  * encryption/decryption happens at the storage boundary. Unencrypted keys
- * from v0.2.0 are auto-migrated on first load.
+ * from v0.2.0 are auto-migrated on first load when Web Crypto is available.
  */
 
 import {
@@ -22,6 +23,36 @@ import {
 import { encryptApiKey, decryptApiKey } from './crypto';
 
 const ROOT_KEY = 'silent-translator';
+const WRITE_LOCK = `${ROOT_KEY}-storage-write`;
+
+interface LockManagerLike {
+  request<T>(name: string, callback: () => Promise<T>): Promise<T>;
+}
+
+let localWriteQueue: Promise<void> = Promise.resolve();
+
+/** Serialize root-object updates across extension contexts when Web Locks is available. */
+async function withWriteLock<T>(operation: () => Promise<T>): Promise<T> {
+  const lockManager =
+    typeof navigator === 'undefined'
+      ? undefined
+      : (navigator as Navigator & { locks?: LockManagerLike }).locks;
+  if (lockManager) return lockManager.request(WRITE_LOCK, operation);
+
+  // Node tests and older runtimes still get in-context serialization.
+  const previous = localWriteQueue;
+  let release = (): void => {};
+  const current = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  localWriteQueue = previous.then(() => current);
+  await previous;
+  try {
+    return await operation();
+  } finally {
+    release();
+  }
+}
 
 /** Minimal subset of chrome.storage.StorageArea we depend on. */
 export interface StorageArea {
@@ -61,7 +92,8 @@ function migrate(state: StorageState): StorageState {
  */
 async function decryptProviders(
   providers: StoredProviderConfig[],
-): Promise<StoredProviderConfig[]> {
+): Promise<{ providers: StoredProviderConfig[]; hasPlaintext: boolean }> {
+  let hasPlaintext = false;
   const result = await Promise.all(
     providers.map(async (p) => {
       if (!p.apiKey) return p;
@@ -71,17 +103,12 @@ async function decryptProviders(
       if (decrypted !== null) {
         return { ...p, apiKey: decrypted };
       }
-      return p; // legacy plaintext — will be encrypted on next save
+      hasPlaintext = true;
+      return p;
     }),
   );
-  return result;
+  return { providers: result, hasPlaintext };
 }
-
-/** Check if any provider has a plaintext (non-encrypted) apiKey. */
-function _hasPlaintextKeys(providers: StoredProviderConfig[]): boolean {
-  return providers.some((p) => p.apiKey && !p.apiKey.match(/^[A-Za-z0-9+/=]+$/));
-}
-void _hasPlaintextKeys; // reserved for migration logic
 
 export async function loadState(area: StorageArea = defaultArea()): Promise<StorageState> {
   const bag = await area.get(ROOT_KEY);
@@ -89,7 +116,12 @@ export async function loadState(area: StorageArea = defaultArea()): Promise<Stor
 
   // Decrypt encrypted API keys. Legacy plaintext keys are left in place
   // and will be encrypted when the user next saves a provider config.
-  hydrated.providers = await decryptProviders(hydrated.providers);
+  const decrypted = await decryptProviders(hydrated.providers);
+  hydrated.providers = decrypted.providers;
+
+  // Rewrite legacy plaintext immediately when crypto is available. In test or
+  // non-extension contexts saveState safely leaves values unchanged.
+  if (decrypted.hasPlaintext) await saveState(hydrated, area);
 
   return hydrated;
 }
@@ -115,11 +147,13 @@ export async function updateState(
   mutator: (draft: StorageState) => StorageState | void,
   area: StorageArea = defaultArea(),
 ): Promise<StorageState> {
-  const current = await loadState(area);
-  const draft = structuredClone(current);
-  const next = mutator(draft) ?? draft;
-  await saveState(next, area);
-  return next;
+  return withWriteLock(async () => {
+    const current = await loadState(area);
+    const draft = structuredClone(current);
+    const next = mutator(draft) ?? draft;
+    await saveState(next, area);
+    return next;
+  });
 }
 
 export async function patchSettings(
