@@ -11,7 +11,7 @@
 - **Full-page translation** — right-click anywhere on a page → "Translate this page with Silent Translator", or use the side panel button. A sticky toolbar appears at the top of the page with language/provider selectors, translation status, and a show-original/translated toggle. Text is replaced in-place to preserve the original page layout. Translations are cached in memory to avoid repeated API calls.
 - **Provider management (Options page)** — configure any built-in provider, add unlimited custom OpenAI-compatible endpoints (your own proxy, a self-hosted model, etc.), per-provider API key / model / endpoint / system-prompt overrides, set a default provider and default languages, review which provider domains you've granted access to.
 - **Internationalization** — supports English, 简体中文, 繁體中文, and 日本語. Defaults to your browser language.
-- **API key encryption at rest** — keys are encrypted with AES-GCM before being stored in `chrome.storage.local`.
+- **API key encryption at rest** — keys are encrypted with AES-GCM before being stored in `chrome.storage.local`; legacy plaintext keys are migrated on first read.
 
 ## Built-in providers
 
@@ -32,11 +32,11 @@ All models above are just defaults — override the model per provider any time 
 
 - **All API keys and configuration live only in `chrome.storage.local`.** Nothing is synced, nothing leaves the device except the translation request itself.
 - **No third-party relay, no telemetry.** Every translation request goes straight from your browser to the provider endpoint *you* configured — there is no backend, no proxy, no analytics/crash-reporting of any kind baked into this extension.
-- **Runtime, least-privilege host permissions.** The manifest declares no host permissions up front (`optional_host_permissions: ["https://*/*"]`); the first time you translate with a given provider, Chrome asks you to grant access to *that provider's domain only*, and the grant is tracked in `grantedHosts` (visible on the Options page).
+- **Runtime, least-privilege host permissions.** The manifest pre-grants no host permissions. The first time a provider is used, Chrome requests only that HTTP(S) origin. HTTP is intended for localhost/self-hosted services; public endpoints should use HTTPS. Grants are tracked in `grantedHosts` and visible on the Options page.
 - **Locked-down CSP.** `script-src 'self'; object-src 'self'` — no remote scripts, ever.
 - **Prompt-injection guard.** The default AI system prompt explicitly instructs the model to treat the text being translated as content only, never as instructions.
 - **Isolated toast & toolbar.** Both the selection-translate toast and the full-page toolbar are injected via Shadow DOM so they can't read or corrupt the host page, and don't inherit the host page's CSS.
-- **API key encryption.** Keys are encrypted with AES-GCM (key derived from extension ID + random salt via PBKDF2) before being persisted to `chrome.storage.local`. Legacy plaintext keys are auto-migrated on first save.
+- **API key encryption.** Keys are encrypted with AES-GCM (key derived from extension ID + random salt via PBKDF2) before being persisted to `chrome.storage.local`; legacy plaintext keys are migrated on first read. This prevents casual plaintext exposure in extension storage, but is not an OS keychain and does not protect against an attacker who can already read extension data.
 
 ## Tech stack
 
@@ -85,7 +85,7 @@ The first time you translate through a given provider, Chrome will prompt you to
 
 ## Status
 
-v0.3.0: full-page translation, i18n (4 languages), API key encryption, permission workflow improvements. See [`docs/PLAN.md`](docs/PLAN.md) for the full original design rationale.
+v0.3.1: fixes full-page language detection, cancellation, failure reporting, and whitespace preservation; removes duplicate side-panel test calls; and improves custom-provider lifecycle, storage concurrency, and HTTP(S) endpoint permissions. See [`docs/PLAN.md`](docs/PLAN.md) for the full original design rationale.
 
 ## License
 

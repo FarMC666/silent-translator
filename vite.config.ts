@@ -25,7 +25,8 @@ export default defineConfig({
   },
   build: {
     target: 'esnext',
-    sourcemap: true,
+    // Release bundles should not expose source maps as web-accessible resources.
+    sourcemap: false,
     modulePreload: { polyfill: false },
   },
   server: {

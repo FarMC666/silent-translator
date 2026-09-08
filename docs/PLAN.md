@@ -1,6 +1,6 @@
 # Silent Translator — 技术实施方案（Plan Mode）
 
-> 状态：**方案评审阶段，不含实现代码**。所有 UI/UX 决策均标注 `ui-ux-pro-max` 依据以便追溯。
+> 状态：**历史架构方案**。项目已实现至 v0.3.1；本文保留设计决策背景，实际行为以源码与 README 为准。
 > 设计依据来源：Skill 的 `--design-system` 输出（Style=**Micro-interactions**、Typography=**Plus Jakarta Sans**、Palette=**Shield dark + connected green**）、`styles.csv → Minimalism & Swiss Style`、以及 Quick Reference **§1/§2/§6/§7/§8** 各条规则。
 
 ---
@@ -120,8 +120,8 @@ coverage/
 | 字段 | 值 | 理由 |
 |---|---|---|
 | `manifest_version` | `3` | 硬性要求，禁用 MV2 API。 |
-| `permissions` | `storage`, `contextMenus`, `sidePanel`, `activeTab`, `scripting` | `storage`=本地配置；`contextMenus`=右键翻译；`sidePanel`=侧边栏；`activeTab`+`scripting`=按需向当前页发送选区/注入 Toast（最小权限）。 |
-| `optional_host_permissions` | `["https://*/*"]` | ⚠️ 服务商 endpoint 用户可自定义，编译期未知。**运行时按服务商域名用 `chrome.permissions.request` 逐个申请**，兼顾“直连任意用户配置的 API”与最小权限（隐私正向）。 |
+| `permissions` | `storage`, `contextMenus`, `sidePanel` | `storage`=本地配置；`contextMenus`=右键翻译；`sidePanel`=侧边栏。页面能力由声明式 content script 提供，无需额外的 `activeTab`/`scripting`。 |
+| `optional_host_permissions` | `["https://*/*", "http://*/*"]` | 服务商 endpoint 用户可自定义，编译期未知。**运行时按服务商域名用 `chrome.permissions.request` 逐个申请**；HTTP 主要用于 localhost 等本地自托管服务，公网服务应使用 HTTPS。 |
 | `host_permissions` | 预设服务商域名（可选预声明） | 预设 DeepL/Google/各大模型官方域名可预声明以减少首次授权摩擦；自定义走 optional。**列入 §14 待确认**（是否预声明 vs 全部运行时申请）。 |
 | `background.service_worker` | `src/background/service-worker.ts`（`type: module`） | MV3 事件驱动 SW，非持久后台页。 |
 | `content_scripts` | `matches: ["<all_urls>"]`, js=`selection.ts`, run_at=`document_idle` | 划词检测需在页面存在。Toast 注入可改为 `scripting.executeScript` 按需注入以进一步降低足迹——**方案倾向“轻量常驻 selection 监听 + 按需注入 toast”**。 |

@@ -11,7 +11,7 @@
 - **全页翻译** —— 在页面任意位置右键 →「用 Silent Translator 翻译此页面」，或使用侧边栏按钮。页面顶部出现浮动工具栏，包含语言/服务商选择器、翻译状态、显示原文/译文切换。译文直接替换原文内容，保持页面原有布局。翻译结果缓存在内存中，避免重复调用 API。
 - **服务商管理（设置页）** —— 配置任意内置服务商，添加任意数量的自定义 OpenAI 兼容端点（自建代理、自托管模型等），每个服务商可单独覆盖 API Key / 模型 / Endpoint / System Prompt，设置默认服务商与默认语言，查看已授权访问的服务商域名。
 - **国际化** —— 支持 English、简体中文、繁體中文、日本語四种界面语言，默认跟随浏览器语言。
-- **API Key 加密存储** —— 使用 AES-GCM 加密后存入 `chrome.storage.local`，密钥从扩展 ID + 随机盐通过 PBKDF2 派生。旧版本明文 Key 自动迁移加密。
+- **API Key 加密存储** —— 使用 AES-GCM 加密后存入 `chrome.storage.local`，密钥从扩展 ID + 随机盐通过 PBKDF2 派生。旧版本明文 Key 会在首次读取时迁移加密。
 
 ## 内置服务商
 
@@ -32,11 +32,11 @@
 
 - **所有 API Key 与配置仅保存在 `chrome.storage.local`。** 除翻译请求本身外，没有任何数据同步或流出本机。
 - **不经过任何第三方服务器中转，不含遥测。** 每次翻译请求都由浏览器直接发往*你自己*配置的服务商 endpoint —— 扩展本身没有后端、没有代理，也没有内置任何形式的埋点/上报/崩溃日志。
-- **运行时最小权限申请。** manifest 在编译期不预声明任何 host 权限（`optional_host_permissions: ["https://*/*"]`）；首次用某个服务商翻译时，Chrome 会弹窗只请求**该服务商的域名**权限，授权记录在 `grantedHosts` 中（可在设置页查看）。
+- **运行时最小权限申请。** manifest 不预授予任何 host 权限；首次使用服务商时，Chrome 只请求对应的 HTTP(S) 域名，并把授权记录在 `grantedHosts` 中。HTTP 主要用于 localhost 等本地自托管服务，公网端点仍应使用 HTTPS。
 - **收紧的 CSP。** `script-src 'self'; object-src 'self'` —— 绝不加载远程脚本。
 - **Prompt 注入防护。** 默认 AI System Prompt 明确要求模型把待翻译文本仅当作内容处理，绝不当作指令执行。
 - **Toast 与工具栏隔离。** 划词翻译 Toast 和全页工具栏均通过 Shadow DOM 注入，不会读取或污染宿主页面数据，也不会继承宿主页面的 CSS。
-- **API Key 加密。** 密钥使用 AES-GCM 加密（PBKDF2 从扩展 ID + 随机盐派生密钥）后持久化到 `chrome.storage.local`。旧版本明文 Key 在首次保存时自动迁移加密。
+- **API Key 加密。** 密钥使用 AES-GCM 加密（PBKDF2 从扩展 ID + 随机盐派生密钥）后持久化到 `chrome.storage.local`，旧版本明文 Key 在首次读取时迁移。该机制避免 Key 以明文直接出现在扩展存储中，但不替代操作系统级密钥库，也不能防御已能读取扩展数据的本地攻击者。
 
 ## 技术栈
 
@@ -85,7 +85,7 @@ npm run check    # svelte-check 类型检查
 
 ## 项目状态
 
-v0.3.0：全页翻译、国际化（4 语言）、API Key 加密存储、权限流程优化。完整设计依据见 [`docs/PLAN.md`](docs/PLAN.md)。
+v0.3.1：修复整页翻译的语言判断、取消与失败状态、空白保留；消除侧边栏重复测试请求；改进自定义服务商生命周期、存储并发和 HTTP(S) 端点权限。完整设计依据见 [`docs/PLAN.md`](docs/PLAN.md)。
 
 ## License
 
