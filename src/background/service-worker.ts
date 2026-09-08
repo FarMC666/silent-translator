@@ -17,6 +17,27 @@ import { getRegistry, syncCustomProviders } from '@/providers';
 
 const CONTEXT_MENU_ID_SELECTION = 'silent-translator-translate-selection';
 const CONTEXT_MENU_ID_PAGE = 'silent-translator-translate-page';
+const fullPageControllers = new Map<string, Set<AbortController>>();
+
+function trackFullPageRequest(requestId: string, controller: AbortController): void {
+  const controllers = fullPageControllers.get(requestId) ?? new Set<AbortController>();
+  controllers.add(controller);
+  fullPageControllers.set(requestId, controllers);
+}
+
+function untrackFullPageRequest(requestId: string, controller: AbortController): void {
+  const controllers = fullPageControllers.get(requestId);
+  if (!controllers) return;
+  controllers.delete(controller);
+  if (controllers.size === 0) fullPageControllers.delete(requestId);
+}
+
+function cancelFullPageRequests(requestId: string): void {
+  const controllers = fullPageControllers.get(requestId);
+  if (!controllers) return;
+  fullPageControllers.delete(requestId);
+  for (const controller of controllers) controller.abort();
+}
 
 function t(name: string, substitutions?: string | string[]): string {
   return chrome.i18n.getMessage(name, substitutions) || name;
@@ -67,7 +88,14 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, _sender, sendResp
     void routeReconfigureTranslate(message, tabId);
     return false;
   }
+  if (message.type === 'CANCEL_FULL_PAGE_TRANSLATION') {
+    cancelFullPageRequests(message.requestId);
+    sendResponse({ ok: true });
+    return false;
+  }
   if (message.type === 'TRANSLATE_CHUNK') {
+    const controller = new AbortController();
+    trackFullPageRequest(message.requestId, controller);
     void (async () => {
       try {
         await syncCustomProviders();
@@ -75,24 +103,19 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, _sender, sendResp
         const to = message.to ?? resolveTargetLang(state.settings, navigator.language || 'en');
         const from = message.from ?? state.settings.sourceLang;
 
-        // For AI providers, inject surrounding context into the text if available.
-        const provider = getRegistry().get(message.providerId);
-        const isAi = provider?.meta.kind === 'ai';
-        const contextText = message.context?.trim();
-        const textToTranslate = isAi && contextText
-          ? `Context (surrounding text for reference only — translate the main text below):\n"${contextText}"\n\nMain text to translate:\n${message.text}`
-          : message.text;
-
         const result = await translate({
-          text: textToTranslate,
+          text: message.text,
           providerId: message.providerId,
           to,
           from,
+          signal: controller.signal,
         });
         sendResponse({ text: result.text });
       } catch (e) {
         const msg = e instanceof TranslateError || e instanceof Error ? e.message : t('errorTranslateFailed');
         sendResponse({ error: msg });
+      } finally {
+        untrackFullPageRequest(message.requestId, controller);
       }
     })();
     return true;
@@ -237,6 +260,9 @@ async function routeReconfigureTranslate(
 
 function buildToolbarI18n(): ToolbarI18n {
   return {
+    sourceLang: t('sourceLang'),
+    targetLang: t('targetLang'),
+    provider: t('provider'),
     translateBtn: t('toolbarTranslate'),
     showOriginal: t('toolbarShowOriginal'),
     showTranslation: t('toolbarShowTranslation'),

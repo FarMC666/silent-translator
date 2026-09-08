@@ -130,6 +130,7 @@ export function showToolbar(
   callbacks: ToolbarCallbacks,
 ): void {
   destroyToolbar();
+  _showingOriginal = false;
 
   _host = document.createElement('div');
   _host.id = HOST_ID;
@@ -144,7 +145,7 @@ export function showToolbar(
 
   // Source select
   const srcSel = document.createElement('select');
-  srcSel.setAttribute('aria-label', i18n.close || 'Source language');
+  srcSel.setAttribute('aria-label', i18n.sourceLang);
   for (const l of SOURCE_LANGS) {
     const opt = document.createElement('option');
     opt.value = l.code;
@@ -159,6 +160,7 @@ export function showToolbar(
 
   // Target select
   const tgtSel = document.createElement('select');
+  tgtSel.setAttribute('aria-label', i18n.targetLang);
   for (const l of TARGET_LANGS) {
     const opt = document.createElement('option');
     opt.value = l.code;
@@ -169,6 +171,7 @@ export function showToolbar(
 
   // Provider select
   const provSel = document.createElement('select');
+  provSel.setAttribute('aria-label', i18n.provider);
   for (const p of providers) {
     const opt = document.createElement('option');
     opt.value = p.id;

@@ -1,9 +1,9 @@
 /**
- * Full-page translation entry point — v0.3.0 text-replacement edition.
+ * Full-page translation entry point.
  *
- * Orchestrates the toolbar, text walker, and background-SW translation pipeline.
- * Directly replaces text node content with translations; originals are saved
- * for toggle-back. State machine: idle → translating → done | error.
+ * Every run has a local AbortController and a request id shared with the
+ * background worker. Cancelling restores the page, stops queued DOM writes,
+ * and aborts provider fetches already in flight.
  */
 
 import { showToolbar, destroyToolbar, setStatus } from './toolbar';
@@ -14,7 +14,7 @@ import {
   reapplyTranslations,
   invalidateCache,
 } from './translator';
-import type { SourceLang, LangCode, ToolbarI18n } from '@/shared/types';
+import type { SourceLang, LangCode, ToolbarI18n, RuntimeMessage } from '@/shared/types';
 
 interface StartPayload {
   sourceLang: SourceLang;
@@ -24,23 +24,50 @@ interface StartPayload {
   toolbarI18n: ToolbarI18n;
 }
 
+interface TranslationRun {
+  id: string;
+  controller: AbortController;
+}
+
 let _currentProviderId = '';
 let _currentTargetLang: LangCode = 'en';
-let _currentSourceLang: SourceLang = 'auto';
-let _aborted = false;
-let _translating = false;
+let _currentRun: TranslationRun | undefined;
 let _i18n: ToolbarI18n | undefined;
+let _showingOriginal = false;
 
-async function translateChunk(text: string, context?: string): Promise<string> {
+function newRequestId(): string {
+  return crypto.randomUUID();
+}
+
+async function translateChunk(
+  text: string,
+  requestId: string,
+  providerId: string,
+  from: SourceLang,
+  to: LangCode,
+  signal: AbortSignal,
+): Promise<string> {
+  if (signal.aborted) {
+    throw signal.reason ?? new DOMException('Translation cancelled', 'AbortError');
+  }
+
   return new Promise((resolve, reject) => {
+    const onAbort = () => reject(signal.reason ?? new DOMException('Translation cancelled', 'AbortError'));
+    signal.addEventListener('abort', onAbort, { once: true });
+
     chrome.runtime.sendMessage({
       type: 'TRANSLATE_CHUNK',
+      requestId,
       text,
-      providerId: _currentProviderId,
-      from: _currentSourceLang,
-      to: _currentTargetLang,
-      context,
-    }, (response) => {
+      providerId,
+      from,
+      to,
+    } satisfies RuntimeMessage, (response) => {
+      signal.removeEventListener('abort', onAbort);
+      if (signal.aborted) {
+        reject(signal.reason ?? new DOMException('Translation cancelled', 'AbortError'));
+        return;
+      }
       if (chrome.runtime.lastError) {
         reject(new Error(chrome.runtime.lastError.message));
         return;
@@ -51,6 +78,19 @@ async function translateChunk(text: string, context?: string): Promise<string> {
       }
       resolve(response?.text ?? '');
     });
+  });
+}
+
+function cancelCurrentRun(): void {
+  const run = _currentRun;
+  if (!run) return;
+  _currentRun = undefined;
+  run.controller.abort(new DOMException('Translation cancelled', 'AbortError'));
+  chrome.runtime.sendMessage({
+    type: 'CANCEL_FULL_PAGE_TRANSLATION',
+    requestId: run.id,
+  } satisfies RuntimeMessage).catch(() => {
+    /* the worker may already have completed all requests */
   });
 }
 
@@ -65,40 +105,46 @@ function statusText(key: keyof ToolbarI18n, ...args: string[]): string {
 }
 
 function onTranslate(from: SourceLang, to: LangCode, providerId: string): void {
-  if (_translating) return; // prevent concurrent runs
-  _translating = true;
+  cancelCurrentRun();
 
-  _currentSourceLang = from;
   _currentTargetLang = to;
   _currentProviderId = providerId;
-  _aborted = false;
+
+  const run: TranslationRun = { id: newRequestId(), controller: new AbortController() };
+  _currentRun = run;
 
   invalidateCache();
   removeTranslations();
-
   setStatus(statusText('translating'));
-  translatePage(
-    translateChunk,
+
+  void translatePage(
+    (text) => translateChunk(text, run.id, providerId, from, to, run.controller.signal),
     providerId,
     to,
-    (done, total) => {
-      if (_aborted) return;
-      if (done >= total) {
-        setStatus(statusText('done', String(total)), 'done');
-        _translating = false;
-      } else {
-        setStatus(`${done}/${total}…`);
-      }
+    (done, total, failed) => {
+      if (_currentRun?.id !== run.id || run.controller.signal.aborted) return;
+      if (_showingOriginal) restoreOriginals();
+      if (done < total) setStatus(failed > 0 ? `${done}/${total} · ${failed}×` : `${done}/${total}…`);
     },
-  ).catch(() => {
-    if (!_aborted) {
-      setStatus(statusText('error'), 'err');
-      _translating = false;
+    { sourceLang: from, signal: run.controller.signal },
+  ).then((stats) => {
+    if (_currentRun?.id !== run.id || run.controller.signal.aborted) return;
+    if (stats.failed > 0) {
+      setStatus(`${statusText('error')} (${stats.failed}/${stats.total})`, 'err');
+    } else {
+      setStatus(statusText('done', String(stats.total)), 'done');
     }
+  }).catch((error: unknown) => {
+    if (_currentRun?.id === run.id && !run.controller.signal.aborted) {
+      setStatus(error instanceof Error ? error.message : statusText('error'), 'err');
+    }
+  }).finally(() => {
+    if (_currentRun?.id === run.id) _currentRun = undefined;
   });
 }
 
 function onToggleView(showOriginal: boolean): void {
+  _showingOriginal = showOriginal;
   if (showOriginal) {
     restoreOriginals();
   } else {
@@ -107,22 +153,19 @@ function onToggleView(showOriginal: boolean): void {
 }
 
 function onClose(): void {
-  _aborted = true;
-  _translating = false;
+  cancelCurrentRun();
   removeTranslations();
   invalidateCache();
   destroyToolbar();
 }
 
 export async function startFullPageTranslation(payload: StartPayload): Promise<void> {
-  // Prevent double-start from repeated messages.
-  if (_translating) return;
+  cancelCurrentRun();
 
-  _currentSourceLang = payload.sourceLang;
   _currentTargetLang = payload.targetLang;
   _currentProviderId = payload.currentProviderId;
   _i18n = payload.toolbarI18n;
-  _aborted = false;
+  _showingOriginal = false;
 
   showToolbar(
     payload.sourceLang,
@@ -133,6 +176,5 @@ export async function startFullPageTranslation(payload: StartPayload): Promise<v
     { onTranslate, onToggleView, onClose },
   );
 
-  // Auto-start translation.
   onTranslate(payload.sourceLang, payload.targetLang, payload.currentProviderId);
 }

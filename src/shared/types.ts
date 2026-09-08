@@ -104,6 +104,9 @@ export interface ToastContext {
 
 /** i18n strings for the full-page translation toolbar (content-script context). */
 export interface ToolbarI18n {
+  sourceLang: string;
+  targetLang: string;
+  provider: string;
   translateBtn: string;
   showOriginal: string;
   showTranslation: string;
@@ -120,6 +123,7 @@ export type RuntimeMessage =
   | { type: 'RECONFIGURE_AND_TRANSLATE'; text: string; providerId: string; from: SourceLang; to: LangCode }
   | { type: 'START_FULL_PAGE_TRANSLATION' }
   | { type: 'FULL_PAGE_TRANSLATION_READY'; sourceLang: SourceLang; targetLang: LangCode; providers: ProviderOption[]; currentProviderId: string; toolbarI18n: ToolbarI18n }
-  | { type: 'TRANSLATE_CHUNK'; text: string; providerId: string; from: SourceLang; to: LangCode; context?: string }
+  | { type: 'TRANSLATE_CHUNK'; requestId: string; text: string; providerId: string; from: SourceLang; to: LangCode }
+  | { type: 'CANCEL_FULL_PAGE_TRANSLATION'; requestId: string }
   | { type: 'TEST_TRANSLATE'; providerId: string; text: string; from: SourceLang; to: LangCode }
   | { type: 'PING' };
