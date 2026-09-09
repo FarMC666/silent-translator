@@ -1,5 +1,5 @@
 /**
- * Common language options for selectors (docs/PLAN.md §5.3 / M4).
+ * Common language options for selectors.
  * Kept small and shared so side panel and options stay consistent.
  */
 
@@ -31,5 +31,5 @@ export function labelFor(code: string): string {
   return TARGET_LANGS.find((l) => l.code === code)?.label ?? code;
 }
 
-/** Source options include auto-detect as the first entry (§5.3). */
+/** Source options include auto-detect as the first entry. */
 export const SOURCE_LANGS: LangOption[] = [{ code: 'auto', label: AUTO_DETECT_KEY }, ...TARGET_LANGS];

@@ -1,10 +1,10 @@
 /**
- * Runtime host-permission helper (docs/PLAN.md §4 / §14.6).
+ * Runtime host-permission helper.
  *
  * Provider endpoints are user-defined and unknown at build time, so we request
  * their origin at runtime (must be inside a user gesture, e.g. the translate
  * button click). Granted origins are tracked in storage.grantedHosts so the UI
- * can show what has been authorized (minimal-permission posture, §11).
+ * can show what has been authorized.
  */
 
 import { loadState, updateState, type StorageArea } from './storage';

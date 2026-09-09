@@ -37,7 +37,7 @@ describe('OpenAI-compatible adapter', () => {
     expect(result.providerId).toBe('openai');
     const body = bodyOf(fetchImpl);
     expect(body.messages[0].role).toBe('system');
-    expect(body.messages[0].content).toContain('zh-CN'); // §9 target injected
+    expect(body.messages[0].content).toContain('zh-CN'); // target language is injected
     expect(body.messages[1]).toEqual({ role: 'user', content: 'hello' });
     expect(body.model).toBe('gpt-4o-mini');
   });

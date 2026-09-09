@@ -1,9 +1,9 @@
 /**
- * OpenAI-compatible chat-completions adapter (docs/PLAN.md §6, AI).
+ * OpenAI-compatible chat-completions adapter.
  *
  * Covers ChatGPT, DeepSeek, and Doubao (Volcengine Ark) — all speak the same
  * /chat/completions shape with a Bearer key. Language switching is done purely
- * via the rendered System Prompt (§9); no code path per language.
+ * via the rendered system prompt; there is no code path per language.
  *
  * API: POST {endpoint}
  *   header Authorization: Bearer {apiKey}

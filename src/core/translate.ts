@@ -1,8 +1,8 @@
 /**
- * Translation orchestrator (docs/PLAN.md §5 / §6).
+ * Translation orchestrator shared by every extension surface.
  *
- * Single entry point used by the side panel (M2) and the background worker
- * (M5). It resolves the provider config from storage, ensures host permission,
+ * Single entry point used by the side panel and the background worker. It
+ * resolves the provider config from storage, ensures host permission,
  * and dispatches to the provider adapter — the caller never touches classic/AI
  * specifics. The registry is injectable for testing.
  */

@@ -1,12 +1,12 @@
 /**
- * Shadow-DOM Toast (docs/PLAN.md §5.2 / §10).
+ * Shadow DOM toast used for selection translations.
  *
  * "Quiet by default": small, low-elevation, anchored near the selection, enters
- * with translateY+opacity and exits faster (§7 exit-faster-than-enter), fully
+ * with translateY+opacity and exits faster, fully
  * skipped under prefers-reduced-motion. It never steals focus (aria-live=polite,
- * §8 toast-accessibility), and closes on Esc / outside click / the close button.
+ * accessible), and closes on Esc / outside click / the close button.
  * Rendered inside a Shadow DOM so the host page's CSS cannot affect it and
- * vice-versa (§11 isolation). Singleton — re-invoking replaces it.
+ * vice-versa. Singleton — re-invoking replaces it.
  *
  * Refactored v0.3.0: CSS extracted to toast.css (inlined at build time);
  * HTML building split into focused helper functions; state encapsulated in

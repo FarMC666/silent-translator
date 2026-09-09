@@ -1,5 +1,5 @@
 /**
- * Theme application (docs/PLAN.md §10).
+ * Theme application and system-theme synchronization.
  *
  * The stored preference is `settings.theme: ThemePref` ('system' | 'light' |
  * 'dark'). CSS in styles/tokens.css keys off a concrete `data-theme` attribute

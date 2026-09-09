@@ -1,5 +1,5 @@
 /**
- * Shared helpers for AI translation adapters (docs/PLAN.md §6 / §9).
+ * Shared helpers for AI translation adapters.
  *
  * AI providers switch languages purely by rendering the System Prompt with the
  * target/source language — NO code change per language. Each adapter differs
@@ -22,7 +22,7 @@ export function systemPromptFor(req: TranslationRequest, cfg: ProviderConfig): s
   });
 }
 
-/** Config fields shared by AI providers (rendered by the settings UI, §6). */
+/** Config fields shared by AI providers and rendered by the settings UI. */
 export function aiConfigSchema(modelPlaceholder: string): ProviderFieldSchema[] {
   return [
     { key: 'apiKey', label: 'API Key', type: 'password', required: true },

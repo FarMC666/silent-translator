@@ -1,9 +1,8 @@
 /**
- * Built-in provider bootstrap (docs/PLAN.md §6).
+ * Built-in provider bootstrap.
  *
- * A shared registry preloaded with the built-in classic providers (M2).
- * AI providers register here in M3. Nothing else in the app constructs
- * providers directly — they go through this registry.
+ * A shared registry preloaded with built-in classic and AI providers. Nothing
+ * else in the app constructs providers directly — they go through this registry.
  */
 
 import { createRegistry } from './registry';
@@ -42,10 +41,10 @@ let singleton: ProviderRegistry | undefined;
 export function getRegistry(): ProviderRegistry {
   if (!singleton) {
     singleton = createRegistry();
-    // Classic (M2)
+    // Classic providers
     singleton.register(() => createDeepLProvider());
     singleton.register(() => createGoogleProvider());
-    // AI (M3)
+    // AI providers
     singleton.register(() => createClaudeProvider());
     singleton.register(() => createGeminiProvider());
     for (const spec of OPENAI_COMPAT) {
@@ -57,7 +56,7 @@ export function getRegistry(): ProviderRegistry {
 
 export { createRegistry } from './registry';
 
-/** Register a user-added custom provider (OpenAI-compatible) at runtime (§6). */
+/** Register a user-added custom provider (OpenAI-compatible) at runtime. */
 export function registerCustomProvider(spec: {
   id: string;
   displayName: string;

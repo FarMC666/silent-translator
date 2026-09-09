@@ -66,8 +66,8 @@ Silent-Translator/
 ├─ public/
 │  ├─ icons/              # 扩展图标（16/32/48/128）
 │  └─ _locales/           # i18n 翻译文件（en, zh_CN, zh_TW, ja）
-├─ manifest.config.ts      # CRXJS 声明式 manifest
-└─ docs/PLAN.md            # 最初的设计/架构方案文档（§1–§14）
+├─ docs/releases/          # GitHub Release 发布说明
+└─ manifest.config.ts      # CRXJS 声明式 manifest
 ```
 
 ## 开发指南
@@ -86,7 +86,7 @@ npm run check    # svelte-check 类型检查
 
 ## 项目状态
 
-v0.3.1：修复整页翻译的语言判断、取消与失败状态、空白保留；消除侧边栏重复测试请求；改进自定义服务商生命周期与存储并发；强制公网服务商端点使用 HTTPS；避免 Google API Key 出现在请求网址中；并新增公开的[隐私政策](PRIVACY.md)。完整设计依据见 [`docs/PLAN.md`](docs/PLAN.md)。
+v0.3.1：修复整页翻译的语言判断、取消与失败状态、空白保留；消除侧边栏重复测试请求；改进自定义服务商生命周期与存储并发；强制公网服务商端点使用 HTTPS；避免 Google API Key 出现在请求网址中；并新增公开的[隐私政策](PRIVACY.md)。
 
 ## License
 

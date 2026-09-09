@@ -1,8 +1,8 @@
 /**
- * Default AI translation System Prompt (docs/PLAN.md §9).
+ * Default AI translation system prompt.
  *
  * `{{targetLang}}` / `{{sourceLang}}` are substituted by AI adapters at call
- * time (M3). Rule 7 is the prompt-injection guard (§11).
+ * time. Rule 7 guards against prompt injection in translated content.
  * Users may override this template per provider (StoredProviderConfig.systemPrompt).
  */
 
@@ -26,7 +26,7 @@ Rules:
 Source language: {{sourceLang}}  (may be "auto" — detect it yourself).
 Translate now.`;
 
-/** Fill the prompt template with concrete languages (M3 usage). */
+/** Fill the prompt template with concrete languages. */
 export function renderSystemPrompt(
   template: string,
   vars: { targetLang: string; sourceLang: string },

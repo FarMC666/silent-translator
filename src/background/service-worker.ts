@@ -1,5 +1,5 @@
 /**
- * Background Service Worker (docs/PLAN.md §5.1).
+ * Background service worker for menus and translation routing.
  *
  * MV3 event-driven worker — stateless; all state lives in chrome.storage.local.
  * Registers the right-click menu and routes translation requests (selection

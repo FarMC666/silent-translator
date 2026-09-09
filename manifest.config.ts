@@ -2,13 +2,13 @@ import { defineManifest } from '@crxjs/vite-plugin';
 import pkg from './package.json';
 
 /**
- * MV3 manifest — see docs/PLAN.md §4.
+ * Chrome Manifest V3 configuration.
  *
- * Privacy posture (§11):
+ * Privacy posture:
  * - No `webRequest`, no full `tabs`, no analytics/telemetry permissions.
  * - `host_permissions` is intentionally EMPTY. Provider endpoints are user-defined
  *   and unknown at build time, so HTTPS origins are requested individually at
- *   runtime via `chrome.permissions.request` (§14.6 decision). Plain HTTP is
+ *   runtime via `chrome.permissions.request`. Plain HTTP is
  *   restricted to explicit loopback hosts for local/self-hosted services.
  * - CSP forbids remote scripts; fonts/icons are bundled locally (no CDN).
  */

@@ -1,5 +1,5 @@
 /**
- * DeepL adapter (docs/PLAN.md §6, classic).
+ * DeepL adapter.
  *
  * Language is controlled by API params (target_lang / source_lang). fetch is
  * injectable so the adapter is unit-testable without network (deepl.test.ts).
