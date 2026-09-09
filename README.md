@@ -30,9 +30,10 @@ All models above are just defaults — override the model per provider any time 
 
 ## Privacy & security
 
-- **All API keys and configuration live only in `chrome.storage.local`.** Nothing is synced, nothing leaves the device except the translation request itself.
+- **API keys and configuration are stored only in `chrome.storage.local`.** Nothing is synced. An API key is sent only to the provider selected by the user when it is required to authenticate a translation request.
 - **No third-party relay, no telemetry.** Every translation request goes straight from your browser to the provider endpoint *you* configured — there is no backend, no proxy, no analytics/crash-reporting of any kind baked into this extension.
-- **Runtime, least-privilege host permissions.** The manifest pre-grants no host permissions. The first time a provider is used, Chrome requests only that HTTP(S) origin. HTTP is intended for localhost/self-hosted services; public endpoints should use HTTPS. Grants are tracked in `grantedHosts` and visible on the Options page.
+- **Runtime, least-privilege host permissions.** The manifest pre-grants no host permissions. The first time a provider is used, Chrome requests only that provider origin. Public endpoints must use HTTPS; plain HTTP is accepted only for `localhost` and `127.0.0.1` self-hosted services. Grants are tracked in `grantedHosts` and visible on the Options page.
+- **Credentials stay out of request URLs.** Google Translate and Gemini authenticate through the `x-goog-api-key` request header, keeping API keys out of URLs and URL logs.
 - **Locked-down CSP.** `script-src 'self'; object-src 'self'` — no remote scripts, ever.
 - **Prompt-injection guard.** The default AI system prompt explicitly instructs the model to treat the text being translated as content only, never as instructions.
 - **Isolated toast & toolbar.** Both the selection-translate toast and the full-page toolbar are injected via Shadow DOM so they can't read or corrupt the host page, and don't inherit the host page's CSS.
@@ -85,7 +86,7 @@ The first time you translate through a given provider, Chrome will prompt you to
 
 ## Status
 
-v0.3.1: fixes full-page language detection, cancellation, failure reporting, and whitespace preservation; removes duplicate side-panel test calls; and improves custom-provider lifecycle, storage concurrency, and HTTP(S) endpoint permissions. See [`docs/PLAN.md`](docs/PLAN.md) for the full original design rationale.
+v0.3.1: fixes full-page language detection, cancellation, failure reporting, and whitespace preservation; removes duplicate side-panel test calls; improves custom-provider lifecycle and storage concurrency; requires HTTPS for public provider endpoints; keeps Google API keys out of request URLs; and adds a public [privacy policy](PRIVACY.md). See [`docs/PLAN.md`](docs/PLAN.md) for the full original design rationale.
 
 ## License
 

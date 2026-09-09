@@ -156,7 +156,8 @@ describe('Gemini adapter', () => {
     expect(result.text).toBe('你好');
     const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toContain('gemini-3.5-flash:generateContent');
-    expect(url).toContain('key=gk');
+    expect(url).not.toContain('gk');
+    expect((init.headers as Record<string, string>)['x-goog-api-key']).toBe('gk');
     const body = JSON.parse(init.body as string);
     expect(body.systemInstruction.parts[0].text).toContain('zh-CN');
     expect(body.contents[0].parts[0].text).toBe('hello');

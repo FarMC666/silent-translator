@@ -30,9 +30,10 @@
 
 ## 隐私与安全
 
-- **所有 API Key 与配置仅保存在 `chrome.storage.local`。** 除翻译请求本身外，没有任何数据同步或流出本机。
+- **所有 API Key 与配置仅保存在 `chrome.storage.local`。** 数据不会同步；只有在翻译请求需要鉴权时，API Key 才会发送给用户选择的服务商。
 - **不经过任何第三方服务器中转，不含遥测。** 每次翻译请求都由浏览器直接发往*你自己*配置的服务商 endpoint —— 扩展本身没有后端、没有代理，也没有内置任何形式的埋点/上报/崩溃日志。
-- **运行时最小权限申请。** manifest 不预授予任何 host 权限；首次使用服务商时，Chrome 只请求对应的 HTTP(S) 域名，并把授权记录在 `grantedHosts` 中。HTTP 主要用于 localhost 等本地自托管服务，公网端点仍应使用 HTTPS。
+- **运行时最小权限申请。** manifest 不预授予任何 host 权限；首次使用服务商时，Chrome 只请求对应的服务商域名，并把授权记录在 `grantedHosts` 中。公网端点必须使用 HTTPS；HTTP 仅允许用于 `localhost` 和 `127.0.0.1` 本地自托管服务。
+- **凭据不会出现在请求网址中。** Google 翻译和 Gemini 通过 `x-goog-api-key` 请求头鉴权，避免 API Key 进入网址及网址日志。
 - **收紧的 CSP。** `script-src 'self'; object-src 'self'` —— 绝不加载远程脚本。
 - **Prompt 注入防护。** 默认 AI System Prompt 明确要求模型把待翻译文本仅当作内容处理，绝不当作指令执行。
 - **Toast 与工具栏隔离。** 划词翻译 Toast 和全页工具栏均通过 Shadow DOM 注入，不会读取或污染宿主页面数据，也不会继承宿主页面的 CSS。
@@ -85,7 +86,7 @@ npm run check    # svelte-check 类型检查
 
 ## 项目状态
 
-v0.3.1：修复整页翻译的语言判断、取消与失败状态、空白保留；消除侧边栏重复测试请求；改进自定义服务商生命周期、存储并发和 HTTP(S) 端点权限。完整设计依据见 [`docs/PLAN.md`](docs/PLAN.md)。
+v0.3.1：修复整页翻译的语言判断、取消与失败状态、空白保留；消除侧边栏重复测试请求；改进自定义服务商生命周期与存储并发；强制公网服务商端点使用 HTTPS；避免 Google API Key 出现在请求网址中；并新增公开的[隐私政策](PRIVACY.md)。完整设计依据见 [`docs/PLAN.md`](docs/PLAN.md)。
 
 ## License
 

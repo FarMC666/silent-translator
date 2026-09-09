@@ -201,7 +201,7 @@
     "message": "Please fill in both name and endpoint."
   },
   "errorInvalidUrl": {
-    "message": "The endpoint is not a valid URL."
+    "message": "Use an HTTPS endpoint. HTTP is allowed only for localhost or 127.0.0.1."
   },
   "confirmDeleteProvider": {
     "message": "Are you sure you want to delete the custom provider \"$NAME$\"? This cannot be undone.",
