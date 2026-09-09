@@ -1,11 +1,11 @@
 /**
- * Provider abstraction (docs/PLAN.md §6).
+ * Shared provider contracts.
  *
  * The UI layer only ever calls `translate()`. Classic vs AI differences are
  * fully encapsulated inside each adapter. Adding a provider requires NO UI
  * changes: the settings page renders fields from `configSchema`.
  *
- * M1 ships the contracts only. Adapters + registry land in M2 (classic) / M3 (AI).
+ * Adapters and UI code depend on these contracts rather than each other.
  */
 
 import type { LangCode, SourceLang, StoredProviderConfig } from '@/shared/types';

@@ -66,8 +66,8 @@ Silent-Translator/
 ├─ public/
 │  ├─ icons/              # extension icons (16/32/48/128)
 │  └─ _locales/           # i18n messages (en, zh_CN, zh_TW, ja)
-├─ manifest.config.ts      # CRXJS declarative manifest
-└─ docs/PLAN.md            # original design/architecture proposal (§1–§14)
+├─ docs/releases/          # GitHub release notes
+└─ manifest.config.ts      # CRXJS declarative manifest
 ```
 
 ## Development
@@ -86,7 +86,7 @@ The first time you translate through a given provider, Chrome will prompt you to
 
 ## Status
 
-v0.3.1: fixes full-page language detection, cancellation, failure reporting, and whitespace preservation; removes duplicate side-panel test calls; improves custom-provider lifecycle and storage concurrency; requires HTTPS for public provider endpoints; keeps Google API keys out of request URLs; and adds a public [privacy policy](PRIVACY.md). See [`docs/PLAN.md`](docs/PLAN.md) for the full original design rationale.
+v0.3.1: fixes full-page language detection, cancellation, failure reporting, and whitespace preservation; removes duplicate side-panel test calls; improves custom-provider lifecycle and storage concurrency; requires HTTPS for public provider endpoints; keeps Google API keys out of request URLs; and adds a public [privacy policy](PRIVACY.md).
 
 ## License
 

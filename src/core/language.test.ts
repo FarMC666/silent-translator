@@ -21,7 +21,7 @@ describe('normalizeLang', () => {
   });
 });
 
-describe('resolveTargetLang (§8)', () => {
+describe('resolveTargetLang', () => {
   it('uses browser language when never set by user', () => {
     const lang = resolveTargetLang(
       { targetLang: null, targetLangUserSet: false },

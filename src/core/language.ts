@@ -1,5 +1,5 @@
 /**
- * Default target-language logic (docs/PLAN.md §8).
+ * Default target-language resolution.
  *
  * Rule: if the user has never set a target language, fall back to the browser
  * UI language; once set manually, the user's choice always wins.
@@ -41,7 +41,7 @@ export function resolveTargetLang(
   return normalizeLang(browserLang);
 }
 
-/** Patch to apply when the user explicitly picks a target language (§8). */
+/** Patch to apply when the user explicitly picks a target language. */
 export function markTargetLangUserSet(lang: LangCode): Pick<
   AppSettings,
   'targetLang' | 'targetLangUserSet'

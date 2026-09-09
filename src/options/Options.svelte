@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Options settings page (docs/PLAN.md §5.4 / §10). Grounded in ui-ux-pro-max §8.
+  // Options page for language, theme, and provider configuration.
   import { onMount } from 'svelte';
   import { getRegistry, syncCustomProviders, registerCustomProvider } from '@/providers';
   import {

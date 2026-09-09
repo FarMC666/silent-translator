@@ -1,4 +1,4 @@
-/* Side panel base styles — consumes design tokens (docs/PLAN.md §10). */
+/* Side panel base styles. */
 
 html,
 body {
@@ -18,7 +18,7 @@ body {
   box-sizing: border-box;
 }
 
-/* Visible focus rings for keyboard nav (§1 focus-states). */
+/* Visible focus rings for keyboard navigation. */
 :focus-visible {
   outline: 2px solid var(--color-ring);
   outline-offset: 2px;

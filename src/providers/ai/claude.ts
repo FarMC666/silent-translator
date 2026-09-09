@@ -1,7 +1,7 @@
 /**
- * Claude (Anthropic Messages API) adapter (docs/PLAN.md §6, AI).
+ * Claude (Anthropic Messages API) adapter.
  *
- * Language switching via rendered System Prompt (§9). Anthropic uses a distinct
+ * Language switching is controlled by the rendered system prompt. Anthropic uses a distinct
  * shape: system is a top-level field, x-api-key header, max_tokens required.
  *
  * API: POST {endpoint}

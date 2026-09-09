@@ -1,13 +1,13 @@
 /**
- * Shared types — Storage Schema (docs/PLAN.md §7) and message protocol.
- * Provider-facing contracts live in src/providers/types.ts (§6).
+ * Shared storage and message-protocol types.
+ * Provider-facing contracts live in src/providers/types.ts.
  */
 
 export type LangCode = string; // BCP-47, e.g. 'en', 'zh-CN'
 export type SourceLang = LangCode | 'auto';
 export type ThemePref = 'system' | 'light' | 'dark';
 
-/** Persisted provider configuration (§7). apiKey is stored locally and sent only for provider auth. */
+/** Persisted provider configuration. apiKey is stored locally and sent only for provider auth. */
 export interface StoredProviderConfig {
   id: string;
   apiKey?: string;
@@ -18,14 +18,14 @@ export interface StoredProviderConfig {
 }
 
 export interface AppSettings {
-  targetLang: LangCode | null; // null = never manually set (§8)
+  targetLang: LangCode | null; // null = never manually set
   sourceLang: SourceLang;
   targetLangUserSet: boolean;
   defaultProviderId: string | null;
   theme: ThemePref;
 }
 
-/** A user-added custom provider (OpenAI-compatible). Registered at runtime (§6). */
+/** A user-added custom provider (OpenAI-compatible). Registered at runtime. */
 export interface CustomProviderSpec {
   id: string; // e.g. 'custom-1699…'
   displayName: string;
@@ -33,7 +33,7 @@ export interface CustomProviderSpec {
   defaultModel: string;
 }
 
-/** Root shape of chrome.storage.local (§7). */
+/** Root shape of chrome.storage.local. */
 export interface StorageState {
   schemaVersion: number;
   settings: AppSettings;
@@ -60,9 +60,9 @@ export const DEFAULT_STATE: StorageState = {
   grantedHosts: [],
 };
 
-/* ---- Message protocol (background <-> sidepanel/content), §5 ---- */
+/* ---- Message protocol (background <-> sidepanel/content) ---- */
 
-/** Toast payload sent from the background worker to a tab's content script (§5.2). */
+/** Toast payload sent from the background worker to a tab's content script. */
 export interface ToastData {
   state: 'loading' | 'result' | 'error';
   text?: string; // translated text (result)

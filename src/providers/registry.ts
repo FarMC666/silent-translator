@@ -1,5 +1,5 @@
 /**
- * Provider registry (docs/PLAN.md §6).
+ * Provider registry.
  *
  * Holds provider factories keyed by id. The UI layer resolves a provider by id
  * and calls translate() — it never needs to know classic vs AI. Adding a

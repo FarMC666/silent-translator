@@ -1,5 +1,5 @@
 /**
- * Google Cloud Translation (v2) adapter (docs/PLAN.md §6, classic).
+ * Google Cloud Translation (v2) adapter.
  *
  * Language is controlled by API params (target / source). fetch is injectable
  * for unit testing (google.test.ts).

@@ -1,19 +1,11 @@
 /**
- * Silent Translator — Design Tokens
- * Source of truth: docs/PLAN.md §10, grounded in ui-ux-pro-max.
- *
- * Traceability:
- *   spacing scale ....... §5 spacing-scale (4/8pt rhythm)
- *   type scale .......... §6 font-scale / line-height / weight-hierarchy
- *   semantic colors ..... §6 color-semantic / color-dark-mode; colors.csv (Productivity Tool teal)
- *   status "secure" green §6; design-system Shield palette (#22C55E) demoted to status role
- *   motion .............. §7 duration-timing / easing / exit-faster-than-enter
- *
- * Fonts: system stack only — no Google Fonts CDN (privacy, §11 / §14.7).
+ * Silent Translator design tokens.
+ * Shared spacing, typography, color, motion, and elevation values.
+ * Fonts use the system stack so the extension never loads a font CDN.
  */
 
 :root {
-  /* ---- Spacing (§5) ---- */
+  /* ---- Spacing ---- */
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -23,7 +15,7 @@
   --space-7: 48px;
   --space-8: 64px;
 
-  /* ---- Typography (§6) ---- */
+  /* ---- Typography ---- */
   --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue',
     Arial, 'Noto Sans', 'PingFang SC', 'Microsoft YaHei', sans-serif;
   --font-mono: ui-monospace, 'SFMono-Regular', 'Cascadia Code', 'Roboto Mono', Menlo,
@@ -47,7 +39,7 @@
   --radius-sm: 6px;
   --radius-md: 10px;
 
-  /* ---- Motion (§7) ---- */
+  /* ---- Motion ---- */
   --dur-fast: 180ms;
   --dur-exit: 120ms; /* exit-faster-than-enter (~65%) */
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
@@ -57,7 +49,7 @@
   --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
   --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.1);
 
-  /* ---- Z-index scale (§5 z-index-management) ---- */
+  /* ---- Z-index scale ---- */
   --z-toast: 2147483000;
 
   /* ---- Semantic colors — LIGHT: white bg / black text ---- */
@@ -136,7 +128,7 @@
   }
 }
 
-/* Respect reduced motion globally (§7 reduced-motion) */
+/* Respect reduced motion globally. */
 @media (prefers-reduced-motion: reduce) {
   :root {
     --dur-fast: 0ms;

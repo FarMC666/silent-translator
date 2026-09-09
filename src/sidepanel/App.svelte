@@ -1,11 +1,6 @@
 <script lang="ts">
-  // Side panel (docs/PLAN.md §5.3 / §10). M4: full translation UI.
-  // Grounded in ui-ux-pro-max: single column + generous whitespace (Minimalism &
-  // Swiss), one primary CTA (§4 primary-action), swap micro-rotation (§7
-  // duration-timing / scale-feedback), skeleton loading (§7 loading-states),
-  // visible focus (§1 focus-states), reduced-motion via tokens (§7). Provider
-  // config lives in a progressive-disclosure section (§8) until M6 moves it to
-  // the options page. Fields render from provider.meta.configSchema (§6).
+  // Side-panel translation UI. Provider fields are rendered from each
+  // provider's configSchema so adapters remain independent of the interface.
   import { onMount } from 'svelte';
   import { getRegistry, syncCustomProviders } from '@/providers';
   import { loadState, upsertProvider, patchSettings } from '@/core/storage';

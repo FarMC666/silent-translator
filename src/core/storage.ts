@@ -1,9 +1,9 @@
 /**
- * chrome.storage.local wrapper (docs/PLAN.md §7).
+ * chrome.storage.local wrapper.
  *
  * All app state lives under a single root key so snapshots are easy to migrate;
  * read-modify-write updates are serialized to prevent lost updates. Nothing
- * here ever leaves the device (§11): no sync storage,
+ * here ever leaves the device: no sync storage,
  * no network. The storage area is injectable so unit tests can run without a
  * browser (see storage.test.ts).
  *
@@ -80,7 +80,7 @@ function hydrate(raw: Partial<StorageState> | undefined): StorageState {
   };
 }
 
-/** Placeholder for future schema migrations (§7 schemaVersion). */
+/** Placeholder for future schema migrations. */
 function migrate(state: StorageState): StorageState {
   // v1 is the initial schema; no migrations yet.
   return { ...state, schemaVersion: CURRENT_SCHEMA_VERSION };

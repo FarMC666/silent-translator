@@ -1,7 +1,7 @@
 /**
- * Google Gemini (generateContent) adapter (docs/PLAN.md §6, AI).
+ * Google Gemini (generateContent) adapter.
  *
- * Language switching via rendered System Prompt (§9), passed as systemInstruction.
+ * Language switching is controlled by the rendered system prompt, passed as systemInstruction.
  * Gemini authenticates with the x-goog-api-key header and nests the model in the URL.
  *
  * API: POST {base}/models/{model}:generateContent

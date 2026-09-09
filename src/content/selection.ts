@@ -1,6 +1,6 @@
 /**
  * Content script — selection detection + toast host + full-page translation router
- * (docs/PLAN.md §5.2).
+ * and routes translation results back into the active page.
  *
  * Lightweight, always-on selection listener (debounced) records the current
  * non-empty selection and anchor rect. Routes SHOW_TOAST and full-page
