@@ -34,7 +34,8 @@ describe('Google adapter', () => {
 
     const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toContain('translation.googleapis.com');
-    expect(url).toContain('key=test-key');
+    expect(url).not.toContain('test-key');
+    expect((init.headers as Record<string, string>)['x-goog-api-key']).toBe('test-key');
     const payload = JSON.parse((init as RequestInit).body as string);
     expect(payload).toMatchObject({ q: 'hello', target: 'zh-CN', format: 'text' });
     expect(payload.source).toBeUndefined(); // auto => omitted

@@ -2,9 +2,10 @@
  * Google Gemini (generateContent) adapter (docs/PLAN.md §6, AI).
  *
  * Language switching via rendered System Prompt (§9), passed as systemInstruction.
- * Gemini authenticates with the key as a query param and nests the model in the URL.
+ * Gemini authenticates with the x-goog-api-key header and nests the model in the URL.
  *
- * API: POST {base}/models/{model}:generateContent?key={apiKey}
+ * API: POST {base}/models/{model}:generateContent
+ *   header x-goog-api-key: {apiKey}
  *   body: { systemInstruction:{parts:[{text}]}, contents:[{role:'user', parts:[{text}]}] }
  *   response: { candidates: [{ content: { parts: [{ text }] } }] }
  */
@@ -47,11 +48,14 @@ export function createGeminiProvider(deps: AdapterDeps = {}): TranslationProvide
       if (!cfg.apiKey) throw new Error('Gemini: 缺少 API Key');
       const base = cfg.endpoint || DEFAULT_BASE;
       const model = cfg.model || DEFAULT_MODEL;
-      const url = `${base}/models/${model}:generateContent?key=${encodeURIComponent(cfg.apiKey)}`;
+      const url = `${base}/models/${model}:generateContent`;
 
       const res = await doFetch(url, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': cfg.apiKey,
+        },
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: systemPromptFor(req, cfg) }] },
           contents: [{ role: 'user', parts: [{ text: req.text }] }],

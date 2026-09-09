@@ -7,7 +7,7 @@ export type LangCode = string; // BCP-47, e.g. 'en', 'zh-CN'
 export type SourceLang = LangCode | 'auto';
 export type ThemePref = 'system' | 'light' | 'dark';
 
-/** Persisted provider configuration (§7). apiKey never leaves the device (§11). */
+/** Persisted provider configuration (§7). apiKey is stored locally and sent only for provider auth. */
 export interface StoredProviderConfig {
   id: string;
   apiKey?: string;

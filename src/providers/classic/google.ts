@@ -4,7 +4,8 @@
  * Language is controlled by API params (target / source). fetch is injectable
  * for unit testing (google.test.ts).
  *
- * API: POST {endpoint}?key={apiKey}
+ * API: POST {endpoint}
+ *   header x-goog-api-key: {apiKey}
  *   body (json): { q, target, [source], format: 'text' }
  *   response: { data: { translations: [{ translatedText, detectedSourceLanguage }] } }
  */
@@ -64,8 +65,7 @@ export function createGoogleProvider(deps: AdapterDeps = {}): TranslationProvide
     listLanguages: () => 'any',
     async translate(req: TranslationRequest, cfg: ProviderConfig): Promise<TranslationResult> {
       if (!cfg.apiKey) throw new Error('Google: 缺少 API Key');
-      const base = cfg.endpoint || GOOGLE_V2;
-      const url = `${base}?key=${encodeURIComponent(cfg.apiKey)}`;
+      const url = cfg.endpoint || GOOGLE_V2;
 
       const payload: Record<string, string> = {
         q: req.text,
@@ -76,7 +76,10 @@ export function createGoogleProvider(deps: AdapterDeps = {}): TranslationProvide
 
       const res = await doFetch(url, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': cfg.apiKey,
+        },
         body: JSON.stringify(payload),
         signal: req.signal,
       });

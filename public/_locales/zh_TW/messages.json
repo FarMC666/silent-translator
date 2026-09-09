@@ -201,7 +201,7 @@
     "message": "請填寫名稱與 Endpoint。"
   },
   "errorInvalidUrl": {
-    "message": "Endpoint 不是合法的 URL。"
+    "message": "請使用 HTTPS Endpoint；HTTP 僅允許 localhost 或 127.0.0.1。"
   },
   "confirmDeleteProvider": {
     "message": "確定刪除自訂服務商「$NAME$」？此操作無法復原。",

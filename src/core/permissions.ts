@@ -9,13 +9,26 @@
 
 import { loadState, updateState, type StorageArea } from './storage';
 
-/** Turn an endpoint URL into a permission origin pattern, e.g. "https://api.deepl.com/*". */
+/** Whether an endpoint host is an explicitly supported local loopback host. */
+function isLoopbackHost(hostname: string): boolean {
+  return hostname.toLowerCase() === 'localhost' || hostname === '127.0.0.1';
+}
+
+/**
+ * Turn a secure endpoint URL into a Chrome permission origin pattern.
+ * Public providers must use HTTPS; plain HTTP is limited to local loopback services.
+ */
 export function originFromEndpoint(endpoint: string): string {
   const url = new URL(endpoint);
   if ((url.protocol !== 'https:' && url.protocol !== 'http:') || !url.hostname) {
     throw new TypeError('Provider endpoint must be an HTTP or HTTPS URL');
   }
-  return `${url.protocol}//${url.host}/*`;
+  if (url.protocol === 'http:' && !isLoopbackHost(url.hostname)) {
+    throw new TypeError('Public provider endpoints must use HTTPS; HTTP is only allowed for localhost');
+  }
+
+  // Chrome match patterns do not include ports; a host pattern covers every port.
+  return `${url.protocol}//${url.hostname}/*`;
 }
 
 /**

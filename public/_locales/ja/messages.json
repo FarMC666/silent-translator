@@ -201,7 +201,7 @@
     "message": "名前とEndpointを入力してください。"
   },
   "errorInvalidUrl": {
-    "message": "Endpointが有効なURLではありません。"
+    "message": "HTTPS Endpointを使用してください。HTTPはlocalhostまたは127.0.0.1でのみ使用できます。"
   },
   "confirmDeleteProvider": {
     "message": "カスタムプロバイダー「$NAME$」を削除してもよろしいですか？この操作は元に戻せません。",
