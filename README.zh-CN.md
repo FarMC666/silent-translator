@@ -4,6 +4,8 @@
 
 **隐私优先的 Chromium（MV3）AI 翻译扩展**，支持多服务商随时切换，无任何遥测上报。
 
+<p align="center"><a href="https://chromewebstore.google.com/detail/silent-translator/kekbgcjiakekhjojcmjnkjfolchekhcb"><strong>前往 Chrome 应用商店安装</strong></a></p>
+
 ## 功能特性
 
 - **侧边栏翻译** —— 选择源语言/目标语言（支持自动识别），一键互换语言，翻译，复制结果。
