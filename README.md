@@ -4,6 +4,8 @@
 
 **Privacy-first, Chromium (MV3) AI translation extension** with switchable translation providers and zero telemetry.
 
+<p align="center"><a href="https://chromewebstore.google.com/detail/silent-translator/kekbgcjiakekhjojcmjnkjfolchekhcb"><strong>Install from the Chrome Web Store</strong></a></p>
+
 ## Features
 
 - **Side panel translation** — pick source/target language (auto-detect supported), swap languages with one click, translate, copy the result.
